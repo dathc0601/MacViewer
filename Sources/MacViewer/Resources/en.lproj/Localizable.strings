@@ -744,3 +744,4 @@
 "%ld unread messages" = "%ld unread messages";
 "UltraViewer declined the partner lookup (code %@)." = "UltraViewer declined the partner lookup (code %@).";
 "This partner ID has too many digits. UltraViewer IDs usually have 9 digits." = "This partner ID has too many digits. UltraViewer IDs usually have 9 digits.";
+"The connection to UltraViewer was lost. MacViewer is reconnecting by itself." = "The connection to UltraViewer was lost. MacViewer is reconnecting by itself.";

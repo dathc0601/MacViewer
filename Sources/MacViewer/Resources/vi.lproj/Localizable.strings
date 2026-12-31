@@ -744,3 +744,4 @@
 "%ld unread messages" = "%ld tin chưa đọc";
 "UltraViewer declined the partner lookup (code %@)." = "UltraViewer đã từ chối tìm máy đối tác (mã %@).";
 "This partner ID has too many digits. UltraViewer IDs usually have 9 digits." = "ID đối tác này có quá nhiều chữ số. ID UltraViewer thường có 9 chữ số.";
+"The connection to UltraViewer was lost. MacViewer is reconnecting by itself." = "Mất kết nối tới UltraViewer. MacViewer đang tự kết nối lại.";
