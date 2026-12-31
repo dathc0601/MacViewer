@@ -168,9 +168,13 @@ extension View {
     }
 
     /// `@FocusState` needs macOS 12. Setting `request` to `value` focuses this
-    /// field once and clears the request; on older systems focus stays put.
-    func focusOnRequest<Value: Hashable>(_ request: Binding<Value?>, equals value: Value) -> some View {
-        if #available(macOS 12, *) { return AnyView(modifier(FocusRequestModifier(request: request, value: value))) }
+    /// field once and clears the request; `focused`, if given, follows the
+    /// field's focus. On older systems focus stays put and is not reported.
+    func focusOnRequest<Value: Hashable>(_ request: Binding<Value?>, equals value: Value,
+                                         reporting focused: Binding<Bool>? = nil) -> some View {
+        if #available(macOS 12, *) {
+            return AnyView(modifier(FocusRequestModifier(request: request, value: value, reported: focused)))
+        }
         return AnyView(self)
     }
 }
@@ -179,12 +183,15 @@ extension View {
 private struct FocusRequestModifier<Value: Hashable>: ViewModifier {
     @Binding var request: Value?
     let value: Value
+    /// Mirrors whether the field has the keyboard focus.
+    var reported: Binding<Bool>?
     @FocusState private var focused: Bool
 
     func body(content: Content) -> some View {
         content.focused($focused)
             .onAppear(perform: apply)
             .onChange(of: request) { _ in apply() }
+            .onChange(of: focused) { reported?.wrappedValue = $0 }
     }
 
     private func apply() {
@@ -309,5 +316,12 @@ private struct AppDialogModifier: ViewModifier {
             // Run the action first: some bindings treat dismissal as "decline".
             if isPresented { isPresented = false }
         }
+    }
+}
+
+/// `.labelStyle(.titleAndIcon)` needs macOS 11.3.
+struct TitleAndIconLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) { configuration.icon; configuration.title }
     }
 }

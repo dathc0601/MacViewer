@@ -1,4 +1,6 @@
+import CoreGraphics
 import Foundation
+import ImageIO
 import Testing
 @testable import UltraViewerProtocol
 
@@ -285,14 +287,42 @@ private let screenJPEGFixture = Data(base64Encoded:
 @Test func modernScreenAuxiliaryBoundsAndTileSizeUpdates() throws {
     let renderer = try ModernScreenRenderer(width: 5, height: 1, tileSize: 1, displayColors: 0, lastFrameNumber: 0)
     let overflow = try ModernScreenFrameMessage.decode(parts: screenParts(jpeg: screenJPEGFixture, auxiliary: [0, 0, 5, 1]))
-    #expect(throws: ModernScreenMessageError.auxiliaryAtlasOutOfBounds) { try renderer.apply(overflow) }
-    #expect(renderer.lastFrameNumber == 0)
+    // No tile size places this atlas: the frame applies without it.
+    _ = try renderer.apply(overflow)
+    #expect(renderer.skippedAtlases == 1)
+    #expect(renderer.lastFrameNumber == 1)
     try renderer.setTileSize(parts: [Data([48]), Data([2])])
     #expect(renderer.tileSize == 2)
     #expect(throws: ModernScreenMessageError.malformedPart(1)) {
         try renderer.setTileSize(parts: [Data([48]), Data([0])])
     }
     #expect(renderer.tileSize == 2)
+}
+
+private func solidJPEG(width: Int, height: Int) -> Data {
+    let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    context.setFillColor(red: 0, green: 1, blue: 0, alpha: 1)
+    context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    let data = NSMutableData()
+    let destination = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil)!
+    CGImageDestinationAddImage(destination, context.makeImage()!, nil)
+    CGImageDestinationFinalize(destination)
+    return data as Data
+}
+
+// A 40x32 rectangle packed with 16-pixel tiles fills a 32x48 atlas. Walked
+// with a stale 32-pixel tile size it leaves the atlas: the frame still
+// applies, without guessing another size and drawing tiles in wrong places.
+@Test func modernAtlasThatDoesNotFitIsSkippedNotGuessed() throws {
+    let renderer = try ModernScreenRenderer(width: 40, height: 32, tileSize: 32, displayColors: 0, lastFrameNumber: 0)
+    let message = try ModernScreenFrameMessage.decode(parts: screenParts(
+        jpeg: solidJPEG(width: 32, height: 48), auxiliary: [0, 0, 40, 32]))
+    _ = try renderer.apply(message)
+    #expect(renderer.tileSize == 32)
+    #expect(renderer.skippedAtlases == 1)
+    #expect(renderer.lastFrameNumber == 1)
 }
 
 @Test func modernAtlasHasIndependentDimensionAndPixelBudgets() throws {
@@ -310,4 +340,150 @@ private let screenJPEGFixture = Data(base64Encoded:
     #expect(throws: ModernScreenMessageError.invalidGeometry) {
         try limits.checkAtlasGeometry(width: 0, height: 100)
     }
+}
+
+@Test func modernPreDecompressedPixelsMatchInlineApply() throws {
+    // Full-frame mission.
+    let full = try ModernScreenFrameMessage.decode(parts: screenParts(
+        rectangles: [0, 0, 3, 2], pixels: screenWords([0x7c00, 0x03e0, 0x001f, 0x7fff, 0x0000, 0x7c00])))
+    let inline = try ModernScreenRenderer(width: 3, height: 2, displayColors: 2, lastFrameNumber: 0)
+    let offActor = try ModernScreenRenderer(width: 3, height: 2, displayColors: 2, lastFrameNumber: 0)
+    let pixels = try ModernScreenRenderer.decompressMainPixels(full)
+    let inlineBitmap = try inline.apply(full)
+    let offActorBitmap = try offActor.apply(full, rawPixels: pixels)
+    #expect(offActorBitmap == inlineBitmap)
+    #expect(offActor.bitmap == inline.bitmap)
+    #expect(offActor.lastFrameNumber == inline.lastFrameNumber)
+
+    // Region/scroll/cache mission over identical history.
+    let firstParts = screenParts(sequence: 2, rectangles: [0, 0, 1, 1], pixels: screenWords([0x7c00]),
+                                 additions: screenWords([0, 0, 1, 1]) + screenLong(10))
+    let first = try ModernScreenFrameMessage.decode(parts: firstParts)
+    try inline.apply(first)
+    try offActor.apply(first)
+    let second = try ModernScreenFrameMessage.decode(parts: screenParts(
+        sequence: 3, rectangles: [2, 1, 1, 1], pixels: screenWords([0x7fff]),
+        copy: [1, 0, 1, 1], references: screenWords([1, 0]) + screenLong(10),
+        additions: screenWords([2, 0, 1, 1]) + screenLong(20)))
+    let secondPixels = try ModernScreenRenderer.decompressMainPixels(second)
+    let inlineSecond = try inline.apply(second)
+    let offActorSecond = try offActor.apply(second, rawPixels: secondPixels)
+    #expect(offActorSecond == inlineSecond)
+    #expect(offActor.cacheEntryCount == inline.cacheEntryCount)
+    #expect(offActor.cacheByteCount == inline.cacheByteCount)
+    #expect(offActor.lastFrameNumber == inline.lastFrameNumber)
+}
+
+@Test func modernNilRawPixelsIsIdenticalToInlineApply() throws {
+    let message = try ModernScreenFrameMessage.decode(parts: screenParts(
+        rectangles: [1, 0, 3, 2], pixels: screenWords([0x7c00, 0x03e0, 0x001f, 0x7fff, 0x0000, 0x7c00])))
+    let single = try ModernScreenRenderer(width: 3, height: 2, displayColors: 2, lastFrameNumber: 0)
+    let explicitNil = try ModernScreenRenderer(width: 3, height: 2, displayColors: 2, lastFrameNumber: 0)
+    #expect(try explicitNil.apply(message, rawPixels: nil) == single.apply(message))
+    #expect(explicitNil.bitmap == single.bitmap)
+}
+
+@Test func modernPreDecompressedPixelsValidateLengthAndSequenceAtomically() throws {
+    let message = try ModernScreenFrameMessage.decode(parts: screenParts(
+        rectangles: [0, 0, 2, 1], pixels: screenWords([0x7c00, 0x03e0])))
+    let renderer = try ModernScreenRenderer(width: 2, height: 1, displayColors: 0, lastFrameNumber: 0)
+    let initial = renderer.bitmap
+    #expect(throws: ModernScreenMessageError.decompressedLengthMismatch(expected: 4, received: 2)) {
+        try renderer.apply(message, rawPixels: Data([0, 1]))
+    }
+    #expect(renderer.bitmap == initial && renderer.lastFrameNumber == 0)
+    // Sequence is checked before the supplied pixel length, like the inline path.
+    let wrongSequence = try ModernScreenFrameMessage.decode(parts: screenParts(
+        sequence: 2, rectangles: [0, 0, 2, 1], pixels: screenWords([0x7c00, 0x03e0])))
+    #expect(throws: ModernScreenMessageError.sequenceMismatch(expected: 1, received: 2)) {
+        try renderer.apply(wrongSequence, rawPixels: Data([0, 1]))
+    }
+    // A too-short buffer cannot be applied even when it is the right sequence.
+    #expect(throws: ModernScreenMessageError.decompressedLengthMismatch(expected: 4, received: 0)) {
+        try renderer.apply(message, rawPixels: Data())
+    }
+    #expect(renderer.bitmap == initial && renderer.lastFrameNumber == 0)
+    try renderer.apply(message, rawPixels: screenWords([0x7c00, 0x03e0]))
+    #expect(renderer.lastFrameNumber == 1)
+}
+
+@Test func modernDecompressHelperIsRepeatableAndMatchesInlineBytes() throws {
+    let message = try ModernScreenFrameMessage.decode(parts: screenParts(
+        rectangles: [0, 0, 32, 1],
+        pixels: hexData("00000100020003000400050006000700080009000a000b000c000d000e000f0010001100120013001400150016001700180019001a001b001c001d001e001f00")))
+    let first = try ModernScreenRenderer.decompressMainPixels(message)
+    let second = try ModernScreenRenderer.decompressMainPixels(message)
+    #expect(first == second)
+    #expect(first.count == 64)
+    // The helper's output must reproduce the inline renderer's bitmap.
+    let inline = try ModernScreenRenderer(width: 32, height: 1, displayColors: 0, lastFrameNumber: 0)
+    let offActor = try ModernScreenRenderer(width: 32, height: 1, displayColors: 0, lastFrameNumber: 0)
+    #expect(try offActor.apply(message, rawPixels: first) == inline.apply(message))
+}
+
+@Test func modernDecompressHelperRejectsOversizedRegionsAndIsDependencyFree() throws {
+    // Geometry validation is shared with the inline path. Built directly because
+    // the wire decoder already rejects this rectangle.
+    let oversized = ModernScreenFrameMessage(
+        frameNumber: 1,
+        mainRectangles: [ScreenRegion(x: 0, y: 0, width: 16_385, height: 1)],
+        compressedPixels: Data(), copyFromTemporary: [], scroll: nil,
+        auxiliaryJPEG: Data(), auxiliaryRectangles: [],
+        cacheReferences: [], cacheAdditions: [])
+    #expect(throws: ModernScreenMessageError.sizeLimitExceeded) {
+        try ModernScreenRenderer.decompressMainPixels(oversized)
+    }
+    // An empty mission decompresses to empty bytes and applies as a no-op frame.
+    let empty = try ModernScreenFrameMessage.decode(parts: screenParts())
+    #expect(try ModernScreenRenderer.decompressMainPixels(empty) == Data())
+    let renderer = try ModernScreenRenderer(width: 1, height: 1, displayColors: 0, lastFrameNumber: 0)
+    try renderer.apply(empty, rawPixels: try ModernScreenRenderer.decompressMainPixels(empty))
+    #expect(renderer.lastFrameNumber == 1)
+}
+
+@Test func lookupStatusesExplainThemselves() {
+    let offline = UltraViewerRelaySession.Failure.lookupRejected(11).errorDescription ?? ""
+    #expect(offline.contains("not running UltraViewer"))
+    #expect(UltraViewerRelaySession.Failure.lookupRejected(42).errorDescription?.contains("code 42") == true)
+}
+
+@Test func modernPreDecodedAtlasMatchesInlineApply() throws {
+    let message = try ModernScreenFrameMessage.decode(parts: screenParts(
+        jpeg: screenJPEGFixture, auxiliary: [0, 0, 3, 1, 3, 0, 1, 1]))
+    let inline = try ModernScreenRenderer(width: 4, height: 1, tileSize: 1, displayColors: 0, lastFrameNumber: 0)
+    let offActor = try ModernScreenRenderer(width: 4, height: 1, tileSize: 1, displayColors: 0, lastFrameNumber: 0)
+    let atlas = try #require(ModernScreenRenderer.decodeAuxiliaryAtlas(message, limits: offActor.limits))
+    let pixels = try ModernScreenRenderer.decompressMainPixels(message)
+    #expect(try offActor.apply(message, rawPixels: pixels, atlas: atlas) == inline.apply(message))
+    #expect(offActor.bitmap == inline.bitmap)
+    #expect(offActor.lastFrameNumber == inline.lastFrameNumber)
+    // A frame without atlas tiles needs no decode at all.
+    let plain = try ModernScreenFrameMessage.decode(parts: screenParts(sequence: 2))
+    #expect(ModernScreenRenderer.decodeAuxiliaryAtlas(plain) == nil)
+}
+
+@Test func modernPreDecodedAtlasFailuresKeepInlineOrderAndAtomicity() throws {
+    let renderer = try ModernScreenRenderer(width: 2, height: 1, displayColors: 0, lastFrameNumber: 0)
+    let initial = renderer.bitmap
+    let invalid = try ModernScreenFrameMessage.decode(parts: screenParts(jpeg: Data([1, 2, 3]), auxiliary: [0, 0, 1, 1]))
+    let failed = try #require(ModernScreenRenderer.decodeAuxiliaryAtlas(invalid))
+    #expect(throws: ModernScreenMessageError.invalidJPEG) {
+        try renderer.apply(invalid, rawPixels: nil, atlas: failed)
+    }
+    #expect(renderer.bitmap == initial && renderer.lastFrameNumber == 0)
+    // Earlier pipeline steps still fail first, exactly like the inline path.
+    let cacheMissFirst = try ModernScreenFrameMessage.decode(parts: screenParts(
+        jpeg: Data([1, 2, 3]), auxiliary: [0, 0, 1, 1], references: screenWords([0, 0]) + screenLong(99)))
+    #expect(throws: ModernScreenMessageError.cacheMiss(99)) { try renderer.apply(cacheMissFirst) }
+    #expect(throws: ModernScreenMessageError.cacheMiss(99)) {
+        try renderer.apply(cacheMissFirst, rawPixels: nil,
+                           atlas: ModernScreenRenderer.decodeAuxiliaryAtlas(cacheMissFirst))
+    }
+    let wrongSequence = try ModernScreenFrameMessage.decode(parts: screenParts(
+        sequence: 2, jpeg: Data([1, 2, 3]), auxiliary: [0, 0, 1, 1]))
+    #expect(throws: ModernScreenMessageError.sequenceMismatch(expected: 1, received: 2)) {
+        try renderer.apply(wrongSequence, rawPixels: nil,
+                           atlas: ModernScreenRenderer.decodeAuxiliaryAtlas(wrongSequence))
+    }
+    #expect(renderer.bitmap == initial && renderer.lastFrameNumber == 0)
 }

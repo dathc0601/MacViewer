@@ -55,6 +55,8 @@ cp ThirdParty/zstd/COPYING "$app_directory/Contents/Resources/Licenses/Zstandard
 mkdir -p "$app_directory/Contents/Resources/Licenses/G722"
 cp ThirdParty/g722/LICENSE "$app_directory/Contents/Resources/Licenses/G722/LICENSE"
 cp ThirdParty/g722/WEBRTC_LICENSE "$app_directory/Contents/Resources/Licenses/G722/WEBRTC_LICENSE"
+mkdir -p "$app_directory/Contents/Resources/Licenses/stb_image"
+cp ThirdParty/stb/LICENSE "$app_directory/Contents/Resources/Licenses/stb_image/LICENSE"
 # Replace the executable atomically so an already-running development app keeps
 # its original mapped inode while a newly launched process gets the new build.
 cp "$binary_directory/MacViewer" "$app_directory/Contents/MacOS/MacViewer.new"
@@ -90,6 +92,15 @@ cat > "$app_directory/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>$build_number</string>
   <key>LSMinimumSystemVersion</key><string>$minimum_system_version</string>
   <key>NSHighResolutionCapable</key><true/>
+  <!-- UltraViewer's security check page; the Windows client opens it over HTTP. -->
+  <key>NSAppTransportSecurity</key><dict>
+    <key>NSExceptionDomains</key><dict>
+      <key>ultraviewer.net</key><dict>
+        <key>NSIncludesSubdomains</key><true/>
+        <key>NSExceptionAllowsInsecureHTTPLoads</key><true/>
+      </dict>
+    </dict>
+  </dict>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSHumanReadableCopyright</key><string>© 2026 DeanOpen · MIT License</string>
 </dict>

@@ -212,6 +212,9 @@ jobs:
 
   linux-release:
     name: Build & publish LinuxViewer
+    # Publish after the Mac release: if no macOS runner is handed out, the
+    # release must not appear as "latest" without MacViewer.dmg.
+    needs: release
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -260,8 +263,4 @@ jobs:
             dist/linux/linuxviewer_${{ env.VERSION }}_amd64.deb
             dist/linux/linuxviewer-x86_64.tar.gz
             dist/linux/linuxviewer-amd64.deb
-            dist/linux/linuxviewer-wayland-${{ env.VERSION }}-x86_64.tar.gz
-            dist/linux/linuxviewer-wayland_${{ env.VERSION }}_amd64.deb
-            dist/linux/linuxviewer-wayland-x86_64.tar.gz
-            dist/linux/linuxviewer-wayland-amd64.deb
             dist/linux/SHA256SUMS-linux.txt

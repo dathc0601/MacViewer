@@ -38,7 +38,9 @@ struct AppLocalizationTests {
     func lookupFailureMessages() throws {
         let english = try catalog("en")
         let vietnamese = try catalog("vi")
-        let failures: [UltraViewerRelaySession.Failure] = [.wrongPassword, .partnerNotFound, .partnerOffline]
+        // The ID server answers 11 for an ID that does not exist as well as for one that is offline.
+        let failures: [UltraViewerRelaySession.Failure] = [.wrongPassword]
+            + [0, 3, 5, 8, 10, 11].map { .lookupRejected($0) }
         let keys = try failures.map { try #require($0.errorDescription) }
             + [try #require(NativeSessionError.partnerIDTooLong.errorDescription),
                "UltraViewer declined the partner lookup (code %@)."]

@@ -269,7 +269,8 @@ struct ConnectionModelTests {
         model.disconnect()
     }
 
-    @Test("Failed authentication preserves the saved PIN; successful authentication replaces it and autofills formatted IDs")
+    @Test("Failed authentication preserves the saved PIN; successful authentication replaces it and autofills formatted IDs",
+          .enabled(if: PersonalPrivacy.savesPasswords)) // PERSONAL-HOOK: disabled by the owner's fixed choice
     func credentialAuthenticationAndAutofill() async throws {
         let defaults = try isolatedDefaults()
         defer { defaults.removePersistentDomain(forName: defaultsSuite(defaults)) }
@@ -309,7 +310,8 @@ struct ConnectionModelTests {
         #expect(credentials.values.isEmpty)
     }
 
-    @Test("A stale authenticated event cannot save a previous attempt's password")
+    @Test("A stale authenticated event cannot save a previous attempt's password",
+          .enabled(if: PersonalPrivacy.savesPasswords)) // PERSONAL-HOOK: disabled by the owner's fixed choice
     func staleCredentialGeneration() async throws {
         let defaults = try isolatedDefaults()
         defer { defaults.removePersistentDomain(forName: defaultsSuite(defaults)) }
@@ -387,7 +389,8 @@ struct ConnectionModelTests {
         model.disconnect()
     }
 
-    @Test("Selected monitor crops frames and translates input and cursor from a negative virtual origin")
+    @Test("Selected monitor crops frames and translates input and cursor from a negative virtual origin",
+          .enabled(if: PersonalPrivacy.showsRemoteCursor)) // PERSONAL-HOOK: disabled by the owner's fixed choice
     func monitorInputAndCursorCoordinates() async throws {
         let defaults = try isolatedDefaults()
         defer { defaults.removePersistentDomain(forName: defaultsSuite(defaults)) }
@@ -673,7 +676,8 @@ struct ConnectionModelTests {
         model.disconnect()
     }
 
-    @Test("Remote cursor visibility defaults on and persists across model instances")
+    @Test("Remote cursor visibility defaults on and persists across model instances",
+          .enabled(if: PersonalPrivacy.showsRemoteCursor)) // PERSONAL-HOOK: disabled by the owner's fixed choice
     func cursorVisibilityPersists() throws {
         let defaults = try isolatedDefaults()
         defer { defaults.removePersistentDomain(forName: defaultsSuite(defaults)) }
@@ -907,4 +911,19 @@ private final class ModelTestAudio: RemoteAudioPlayback {
     func setEnabled(_ enabled: Bool) throws { self.enabled = enabled; enableCalls.append(enabled) }
     func play(_ pcm: Data) throws { received.append(pcm) }
     func stop() { enabled = false }
+}
+
+struct CommandAsControlTests {
+    @Test("⌘ keys and flags reach the peer as Control; Control and other keys are unchanged")
+    func mapsCommandToControl() {
+        #expect(RemoteInput.key(keyCode: 0x37, characters: nil, pressed: true, modifiers: [.command])
+            .sendingCommandAsControl() == .key(keyCode: 0x3b, characters: nil, pressed: true, modifiers: [.control]))
+        #expect(RemoteInput.key(keyCode: 0x36, characters: nil, pressed: false, modifiers: [])
+            .sendingCommandAsControl() == .key(keyCode: 0x3e, characters: nil, pressed: false, modifiers: []))
+        #expect(RemoteInput.key(keyCode: 0x08, characters: "c", pressed: true, modifiers: [.command, .shift])
+            .sendingCommandAsControl() == .key(keyCode: 0x08, characters: "c", pressed: true, modifiers: [.control, .shift]))
+        #expect(RemoteInput.key(keyCode: 0x3b, characters: nil, pressed: true, modifiers: [.control])
+            .sendingCommandAsControl() == .key(keyCode: 0x3b, characters: nil, pressed: true, modifiers: [.control]))
+        #expect(RemoteInput.modifiers([.command]).sendingCommandAsControl() == .modifiers([.control]))
+    }
 }

@@ -47,7 +47,14 @@ let package = Package(
             publicHeadersPath: "include",
             cSettings: [.define("ZSTD_LEGACY_SUPPORT", to: "4"), .define("ZSTD_DISABLE_ASM", to: "1")]
         ),
-        .target(name: "UltraViewerProtocol", dependencies: ["CZstd", "CG722"],
+        .target(
+            name: "CSTBImage",
+            path: "ThirdParty/stb",
+            exclude: ["provenance.json", "LICENSE"],
+            sources: ["MacViewerSTB.c"],
+            publicHeadersPath: "include"
+        ),
+        .target(name: "UltraViewerProtocol", dependencies: ["CZstd", "CG722", "CSTBImage"],
                 resources: [.copy("Resources/8bit.dat")]),
         // MCP tool definitions and replies shared by the app and its helper (Foundation only).
         .target(name: "MacViewerMCPShared"),

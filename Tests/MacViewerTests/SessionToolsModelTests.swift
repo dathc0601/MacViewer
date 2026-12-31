@@ -4,6 +4,78 @@ import Testing
 
 @MainActor
 struct SessionToolsModelTests {
+    @Test("A paste waits for new text: a second check returns only after a send in flight finishes")
+    func clipboardCheckWaitsForSendInFlight() async throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let suite = "SessionToolsModelTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = SessionToolsModel(pasteboard: board, defaults: defaults)
+        var sent: [String] = []
+        var release: CheckedContinuation<Void, Never>?
+        model.activate(sendChat: { _ in }, sendClipboard: { text in
+            await withCheckedContinuation { release = $0 }
+            sent.append(text)
+        }, setSharing: { _ in })
+        for _ in 0..<100 where !model.clipboardEnabled { await Task.yield() }
+        #expect(model.clipboardEnabled)
+        #expect(!model.mayHaveUnsentClipboard)
+
+        board.clearContents(); board.setString("copied just now", forType: .string)
+        #expect(model.mayHaveUnsentClipboard)
+        let first = Task { await model.pollClipboardOnce() }
+        for _ in 0..<100 where release == nil { await Task.yield() }
+        // The change is already claimed, but the text is still on its way.
+        #expect(model.mayHaveUnsentClipboard)
+        var secondDone = false
+        let second = Task { await model.pollClipboardOnce(); secondDone = true }
+        for _ in 0..<50 { await Task.yield() }
+        #expect(!secondDone)
+        #expect(sent.isEmpty)
+        release?.resume()
+        await first.value
+        await second.value
+        #expect(secondDone)
+        #expect(sent == ["copied just now"])
+        #expect(!model.mayHaveUnsentClipboard)
+        model.deactivate()
+    }
+
+    @Test("Copying the same text again sends it again, so the user can retry; a received text is not echoed")
+    func copyingAgainResends() async throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let suite = "SessionToolsModelTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = SessionToolsModel(pasteboard: board, defaults: defaults)
+        var sent: [String] = []
+        model.activate(sendChat: { _ in }, sendClipboard: { sent.append($0) }, setSharing: { _ in })
+        for _ in 0..<100 where !model.clipboardEnabled { await Task.yield() }
+        board.clearContents(); board.setString("same command", forType: .string)
+        await model.pollClipboardOnce()
+        board.clearContents(); board.setString("same command", forType: .string)
+        await model.pollClipboardOnce()
+        #expect(sent == ["same command", "same command"])
+        await model.pollClipboardOnce()
+        #expect(sent.count == 2)
+        model.receiveClipboard("from windows")
+        await model.pollClipboardOnce()
+        #expect(sent.count == 2)
+        model.deactivate()
+    }
+
+    @Test("Ctrl+V or Cmd+V key-down counts as a paste; other keys and key-up do not")
+    func pastePressDetection() {
+        #expect(RemoteInput.key(keyCode: 9, characters: "v", pressed: true, modifiers: .control).isPastePress)
+        #expect(RemoteInput.key(keyCode: 9, characters: "v", pressed: true, modifiers: .command).isPastePress)
+        #expect(!RemoteInput.key(keyCode: 9, characters: "v", pressed: false, modifiers: .control).isPastePress)
+        #expect(!RemoteInput.key(keyCode: 9, characters: "v", pressed: true, modifiers: []).isPastePress)
+        #expect(!RemoteInput.key(keyCode: 8, characters: "c", pressed: true, modifiers: .control).isPastePress)
+        #expect(!RemoteInput.text("v").isPastePress)
+    }
+
     @Test("Clipboard requires opt-in, skips existing contents, prevents echoes, and stops on disconnect")
     func clipboardBoundary() async throws {
         let board = NSPasteboard.withUniqueName()
@@ -42,7 +114,23 @@ struct SessionToolsModelTests {
         #expect(sharing.first == true)
     }
 
-    @Test("Clipboard sharing is off by default: nothing is sent and the Mac clipboard is untouched")
+    @Test("Clipboard sharing is on by default for a new session")
+    func clipboardOnByDefault() async throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let suite = "SessionToolsModelTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = SessionToolsModel(pasteboard: board, defaults: defaults)
+        var sharing: [Bool] = []
+        model.activate(sendChat: { _ in }, sendClipboard: { _ in }, setSharing: { sharing.append($0) })
+        for _ in 0..<100 where !model.clipboardEnabled { await Task.yield() }
+        #expect(model.clipboardEnabled)
+        #expect(sharing.first == true)
+        model.deactivate()
+    }
+
+    @Test("With clipboard sharing turned off, nothing is sent and the Mac clipboard is untouched")
     func clipboardOffByDefault() async throws {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
@@ -50,6 +138,7 @@ struct SessionToolsModelTests {
         let suite = "SessionToolsModelTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(false, forKey: SessionToolsModel.shareClipboardKey)
         let model = SessionToolsModel(pasteboard: board, defaults: defaults)
         var sent: [String] = [], sharing: [Bool] = []
         model.activate(sendChat: { _ in }, sendClipboard: { sent.append($0) }, setSharing: { sharing.append($0) })
@@ -72,6 +161,7 @@ struct SessionToolsModelTests {
         let suite = "SessionToolsModelTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(false, forKey: SessionToolsModel.shareClipboardKey)
         let model = SessionToolsModel(pasteboard: board, defaults: defaults)
         #expect(!model.showsClipboardHint)
         model.activate(sendChat: { _ in }, sendClipboard: { _ in }, setSharing: { _ in })

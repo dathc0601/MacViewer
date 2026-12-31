@@ -32,7 +32,7 @@ curl -L -o linuxviewer.deb https://github.com/DeanOpen/MacViewer/releases/latest
 sudo apt install ./linuxviewer.deb
 ```
 
-Or the portable tarball (any distro, no install):
+Or the portable tarball (any distro with PipeWire, no install):
 
 ```sh
 curl -L https://github.com/DeanOpen/MacViewer/releases/latest/download/linuxviewer-x86_64.tar.gz | sudo tar -xz -C /
@@ -44,7 +44,7 @@ Then run `linuxviewer`.
 
 Requirements: Rust 1.80+, plus on Linux `libxkbcommon-dev`, `libx11-dev`,
 `libxcb1-dev`, `libasound2-dev`, `libpipewire-0.3-dev` and `libclang-dev` (drop
-PipeWire with `--no-default-features`, which also removes Wayland hosting). The
+PipeWire with `--no-default-features --features desktop`, which also removes Wayland hosting). The
 crate reads `../Sources/UltraViewerProtocol/Resources/8bit.dat`, so build it
 inside a full checkout of this repository.
 
@@ -66,11 +66,26 @@ linuxviewer id [--host]                # register and print this machine's ID/pa
 linuxviewer master-password [--clear]  # set a fixed password for hosting
 ```
 
+Run `linuxviewer` with no arguments for the Home window, laid out like
+MacViewer's: connect by ID and password, reopen recent computers, see every
+open session in the tab bar, and share this computer. Each remote computer
+opens in its own window with a session toolbar (monitor, zoom, sound,
+clipboard, chat, Control and Disconnect). Text uses the system font found by
+fontconfig; set `LINUXVIEWER_FONT`, `LINUXVIEWER_FONT_BOLD` or
+`LINUXVIEWER_FONT_MONO` to a font file to override it, and
+`LINUXVIEWER_THEME=dark` or `light` to override the colour scheme.
+
 In the viewer window:
 
 | Key | Action |
 |---|---|
 | <kbd>F12</kbd> or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd> | Turn Control on/off |
+| <kbd>F11</kbd> | Computer sound on/off |
+| <kbd>F9</kbd> | Next monitor |
+| <kbd>F8</kbd> | Chat |
+| <kbd>F7</kbd> | Clipboard sharing on/off |
+| <kbd>F6</kbd> | Fit → 100% → 200% |
+| Drop a file on the window | Send it |
 | Close the window | Disconnect |
 
 While hosting, a viewer that connects is shown in the terminal:

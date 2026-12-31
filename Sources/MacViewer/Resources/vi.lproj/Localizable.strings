@@ -112,6 +112,7 @@
 "Keyboard input is unavailable with this Windows UltraViewer version. Mouse and clipboard still work; update UltraViewer on the Windows computer to type." = "Phiên bản UltraViewer trên máy Windows không hỗ trợ gõ phím. Chuột và clipboard vẫn hoạt động; hãy cập nhật UltraViewer trên máy Windows để gõ phím.";
 "Display size" = "Kích thước hiển thị";
 "Fit to window" = "Vừa cửa sổ";
+"Local Pointer" = "Con trỏ tại chỗ";
 "Actual size (100%)" = "Kích thước thực (100%)";
 "Fit" = "Vừa khung";
 "Actual" = "Thực";
@@ -551,8 +552,195 @@
 "Allow all connections without asking" = "Cho phép mọi kết nối mà không cần hỏi";
 "Skips the approval prompt. Anyone with this Mac’s ID and password can see and control it while sharing is on." = "Bỏ qua lời nhắc phê duyệt. Bất kỳ ai có ID và mật khẩu của máy Mac này đều xem và điều khiển được máy khi đang bật chia sẻ.";
 "The viewer stopped responding." = "Máy xem không còn phản hồi.";
-"UltraViewer rejected the partner password." = "UltraViewer đã từ chối mật khẩu đối tác.";
-"UltraViewer could not find a computer with this ID. Check the ID shown on the other computer." = "UltraViewer không tìm thấy máy tính có ID này. Hãy kiểm tra ID hiển thị trên máy kia.";
-"The partner computer is not online in UltraViewer." = "Máy đối tác hiện không trực tuyến trên UltraViewer.";
+"Registering this Mac" = "Đăng ký máy Mac này";
+"Finding the Windows computer" = "Tìm máy Windows";
+"Connecting to the Windows computer" = "Kết nối tới máy Windows";
+"Waiting for Windows to accept" = "Chờ máy Windows chấp nhận";
+"Loading the screen" = "Tải màn hình";
+"Someone at the Windows computer needs to click Accept." = "Người dùng máy Windows cần bấm Chấp nhận.";
+"This is taking longer than usual. MacViewer keeps trying other servers." = "Đang lâu hơn bình thường. MacViewer sẽ tự thử máy chủ khác.";
+"Registering this Mac…" = "Đang đăng ký máy Mac này…";
+"Connecting to the Windows computer…" = "Đang kết nối tới máy Windows…";
+"Waiting for Windows to accept the session…" = "Đang chờ máy Windows chấp nhận phiên…";
+"Refreshing the Windows screen…" = "Đang làm mới màn hình Windows…";
+"The UltraViewer ID servers did not answer. Try again in a moment." = "Máy chủ ID UltraViewer không phản hồi. Vui lòng thử lại sau giây lát.";
+"Back" = "Quay lại";
+"Close tab" = "Đóng thẻ";
+"Close Tab" = "Đóng thẻ";
+"Next Tab" = "Thẻ tiếp theo";
+"Previous Tab" = "Thẻ trước";
+"Disconnect all" = "Ngắt tất cả";
+"Open sessions" = "Phiên đang mở";
+"Show this computer" = "Hiện máy này";
+"Each computer opens in its own tab. You can stay connected to several at once." = "Mỗi máy mở trong một thẻ riêng. Bạn có thể kết nối nhiều máy cùng lúc.";
+"Every session stays connected. Switch between them with the tabs above." = "Mọi phiên vẫn giữ kết nối. Chuyển giữa chúng bằng các thẻ phía trên.";
+"Connect to another computer or share this Mac" = "Kết nối tới máy khác hoặc chia sẻ máy Mac này";
+"Connect to another computer" = "Kết nối tới máy khác";
+"Disconnect and close this tab" = "Ngắt kết nối và đóng thẻ này";
+"Controlling" = "Đang điều khiển";
+"Click to stop sending your keyboard and mouse" = "Bấm để ngừng gửi bàn phím và chuột";
+"Click to control the other computer with your keyboard and mouse" = "Bấm để điều khiển máy kia bằng bàn phím và chuột";
+"Actions: Ctrl-Alt-Delete, lock, restart" = "Thao tác: Ctrl-Alt-Delete, khóa, khởi động lại";
+"Display, audio and image quality settings" = "Cài đặt hiển thị, âm thanh và chất lượng hình";
+"Click to connect. Right-click to rename or remove." = "Bấm để kết nối. Bấm chuột phải để đổi tên hoặc xóa.";
+"Open" = "Đang mở";
+"Use ⌘ as Ctrl (Windows)" = "Dùng ⌘ làm Ctrl (Windows)";
+"Send ⌘ shortcuts to the other computer" = "Gửi phím tắt ⌘ tới máy kia";
+"Ping %ld ms" = "Ping %ld ms";
+"Round trip to the other computer: %ld ms" = "Thời gian khứ hồi tới máy kia: %ld ms";
+"Connect to a computer" = "Kết nối tới máy tính";
+"Enter the ID and password shown in UltraViewer on the other computer." = "Nhập ID và mật khẩu hiển thị trong UltraViewer trên máy kia.";
+"The Windows connection timed out." = "Kết nối tới máy Windows đã hết thời gian chờ.";
+"The partner computer is not running UltraViewer or is not connected to the internet. Check the ID and ask the partner to open UltraViewer." = "Máy đối tác không mở UltraViewer hoặc không có kết nối mạng. Hãy kiểm tra lại ID và nhờ đối tác mở UltraViewer.";
+"UltraViewer does not recognise this partner ID. Check the ID and try again." = "UltraViewer không nhận ra ID đối tác này. Hãy kiểm tra lại ID rồi thử lại.";
+"The partner uses a newer UltraViewer version than this app supports." = "Đối tác đang dùng phiên bản UltraViewer mới hơn mức ứng dụng này hỗ trợ.";
+"UltraViewer refused the connection because of the partner's license." = "UltraViewer từ chối kết nối do license của máy đối tác.";
+"UltraViewer rejected the partner password." = "UltraViewer từ chối mật khẩu đối tác.";
+"UltraViewer returned an incomplete partner address." = "UltraViewer trả về địa chỉ đối tác không đầy đủ.";
+"The Windows computer blocked this connection." = "Máy Windows đã chặn kết nối này.";
+"This Windows UltraViewer version is not supported yet." = "Phiên bản UltraViewer trên Windows này chưa được hỗ trợ.";
+"The Windows computer returned incomplete screen information." = "Máy Windows trả về thông tin màn hình không đầy đủ.";
+"The Windows computer has enabled view-only access." = "Máy Windows đã bật chế độ chỉ xem.";
+"The UltraViewer service address is invalid." = "Địa chỉ dịch vụ UltraViewer không hợp lệ.";
+"The UltraViewer service address could not be resolved. Check the connection and try again." = "Không phân giải được địa chỉ dịch vụ UltraViewer. Kiểm tra kết nối rồi thử lại.";
+"UltraViewer is asking for a security check. Complete it to continue." = "UltraViewer yêu cầu kiểm tra bảo mật. Hãy hoàn tất để tiếp tục.";
+"Security check" = "Kiểm tra bảo mật";
+"UltraViewer runs a quick security check for this Mac. This can happen after many connections in a short time. It completes on its own — just keep this window open for a moment." = "UltraViewer chạy một bước kiểm tra bảo mật nhanh cho máy Mac này. Điều này có thể xảy ra sau nhiều lần kết nối trong thời gian ngắn. Bước này sẽ tự hoàn tất — chỉ cần giữ cửa sổ này mở trong giây lát.";
+"The security check page could not be opened." = "Không mở được trang kiểm tra bảo mật.";
+"The security check page could not be opened. Check the internet connection and try again." = "Không mở được trang kiểm tra bảo mật. Kiểm tra kết nối Internet rồi thử lại.";
+"Try again" = "Thử lại";
+"Reload" = "Tải lại";
+
+/* PERSONAL-HOOK: independent monitor windows. */
+"Open monitors in separate windows" = "Mở từng màn hình trong cửa sổ riêng";
+"Arrange monitor windows" = "Sắp xếp cửa sổ màn hình";
+"This monitor is unavailable. Waiting for its desktop image." = "Màn hình này chưa sẵn sàng. Đang chờ ảnh màn hình.";
+
+/* PERSONAL-HOOK: explicit remote controls. */
+"Remote tools" = "Công cụ điều khiển từ xa";
+"Connect to enable remote tools" = "Kết nối để sử dụng công cụ";
+"Remote monitors" = "Màn hình từ xa";
+"Keyboard & mouse" = "Bàn phím và chuột";
+"Sharing & audio" = "Chia sẻ và âm thanh";
+"Capture & recording" = "Chụp và quay";
+"Remote actions" = "Lệnh máy từ xa";
+"Send files…" = "Gửi tệp…";
+"Custom image quality" = "Chất lượng ảnh tùy chỉnh";
+"Remote tools stay visible. Connect to a computer to use them." = "Các công cụ luôn hiển thị. Kết nối đến máy tính để sử dụng.";
+"The other computer has not allowed keyboard and mouse control." = "Máy từ xa chưa cho phép điều khiển bàn phím và chuột.";
+"The remote computer has not provided a monitor list. Separate monitor views require that information." = "Máy từ xa chưa gửi danh sách màn hình. Cần thông tin này để xem riêng từng màn hình.";
+"Connect to see the remote monitors. Each can open in its own fit window." = "Kết nối để xem danh sách màn hình từ xa. Mỗi màn hình có thể mở trong cửa sổ riêng, hiển thị đầy đủ.";
+"Open monitor %ld in a fit window" = "Mở màn hình %ld riêng, vừa cửa sổ";
+"More options" = "Tùy chọn khác";
+"After connecting, choose a remote monitor or open each monitor in its own fit window." = "Sau khi kết nối, chọn màn hình từ xa hoặc mở từng màn hình trong cửa sổ riêng, hiển thị đầy đủ.";
+
+/* Personal: Interface size */
+"Appearance" = "Giao diện";
+"Interface size" = "Cỡ giao diện";
+"Small" = "Nhỏ";
+"Medium" = "Vừa";
+"Large" = "Lớn";
+"Extra large" = "Rất lớn";
+"Scales Home, tabs and the session toolbar. Useful on large or distant screens." = "Phóng to trang chính, thanh tab và thanh công cụ phiên. Hữu ích trên màn hình lớn hoặc khi ngồi xa.";
+"Show MacViewer in the menu bar" = "Hiện MacViewer trên thanh menu";
+"Connect to recent computers from the menu bar. Closing the window keeps sessions running." = "Kết nối máy gần đây ngay từ thanh menu. Đóng cửa sổ vẫn giữ các phiên đang chạy.";
+"Actual size" = "Kích thước thật";
+"Native pixels" = "Điểm ảnh gốc";
+
+/* Personal: one-row toolbar */
+"Chat & Files" = "Chat & Tệp";
+"View" = "Xem";
+"Monitors" = "Màn hình";
+"Split" = "Tách";
+"Open every remote monitor in its own window, fitted" = "Mở từng màn hình từ xa trong cửa sổ riêng, vừa cửa sổ";
+"All" = "Tất cả";
+"Open monitor %ld in its own window" = "Mở màn hình %ld trong cửa sổ riêng";
+"Open this computer in a new window" = "Mở máy này trong cửa sổ mới";
+"Stop connecting and close this tab" = "Dừng kết nối và đóng tab này";
+"Selected" = "Đã chọn";
+
+/* Personal: Home */
+"Connect to Another Computer…" = "Kết nối máy khác…";
+"My computers" = "Máy tính của tôi";
+"Click to connect. Right-click to rename, change the password or remove." = "Bấm để kết nối. Nhấp phải để đổi tên, đổi mật khẩu hoặc xóa.";
+"Computers you connect to appear here. Next time, one click reconnects." = "Các máy bạn đã kết nối sẽ hiện ở đây. Lần sau chỉ cần bấm một lần.";
+"Connect with a different password…" = "Kết nối bằng mật khẩu khác…";
+"Forget saved password" = "Quên mật khẩu đã lưu";
+"Open — click to show" = "Đang mở — bấm để xem";
+"Connecting…" = "Đang kết nối…";
+"Password needed" = "Cần mật khẩu";
+"Remember" = "Ghi nhớ";
+
+/* Personal: menu bar */
+"Quit MacViewer?" = "Thoát MacViewer?";
+"Quitting disconnects %ld open sessions." = "Thoát sẽ ngắt %ld phiên đang mở.";
+"Quit" = "Thoát";
+"Open MacViewer" = "Mở MacViewer";
+"Quit MacViewer" = "Thoát MacViewer";
+
+/* Personal: detachable tabs */
+"Open in New Window" = "Mở trong cửa sổ mới";
+"Bring Back to Main Window" = "Đưa về cửa sổ chính";
+"Open in its own window. Click to bring that window forward." = "Đang mở trong cửa sổ riêng. Bấm để đưa cửa sổ đó lên trước.";
+
+/* Personal: estimated monitors */
+"Monitors (estimated)" = "Màn hình (ước tính)";
+"This computer did not report its monitors. MacViewer splits the desktop into equal parts." = "Máy này không gửi danh sách màn hình. MacViewer chia màn hình desktop thành các phần bằng nhau.";
+
+/* Personal: merge monitor windows */
+"Merge" = "Gộp lại";
+"Close the monitor windows and view this computer in one window again" = "Đóng các cửa sổ màn hình và xem máy này lại trong một cửa sổ";
+"Close monitor windows" = "Đóng các cửa sổ màn hình";
+
+/* Personal: session tools */
+"Lock" = "Khóa";
+"Ctrl-Alt-Del" = "Ctrl-Alt-Del";
+"Turn on Control to use this." = "Bật điều khiển để dùng.";
+"Connect to a computer to use this." = "Kết nối tới máy tính để dùng.";
+"%ld files to accept" = "%ld tệp chờ nhận";
+"%ld files" = "%ld tệp";
+"Show file transfers in chat" = "Xem tệp đang truyền trong chat";
+"Lock the remote screen (⌃⌥⌘L)" = "Khóa màn hình máy từ xa (⌃⌥⌘L)";
+"Send Ctrl-Alt-Delete (⌃⌥⌘⌫)" = "Gửi Ctrl-Alt-Delete (⌃⌥⌘⌫)";
+"Open chat" = "Mở chat";
+"Drag to resize the chat" = "Kéo để đổi độ rộng khung chat";
+
+/* Personal: aspect fit */
+"Fit window to the remote screen" = "Ôm cửa sổ theo màn hình remote";
+
+/* Personal: chat */
+"Send this message" = "Gửi tin này";
+"Quick replies" = "Câu trả lời nhanh";
+"One message per line. They appear as buttons above the chat box and send with one click." = "Mỗi dòng một câu. Chúng hiện thành nút phía trên ô chat, bấm một lần là gửi.";
+
+/* Personal: richer Home */
+"Search name or ID" = "Tìm theo tên hoặc ID";
+"Clear the list of computers?" = "Xóa danh sách máy tính?";
+"Names and last connection details on this Mac are removed. Computers can be added again by connecting." = "Tên và thông tin kết nối gần nhất trên máy Mac này sẽ bị xóa. Máy sẽ được thêm lại khi bạn kết nối.";
+"Paused" = "Đang tạm dừng";
+"Details" = "Chi tiết";
+"Last connected %@" = "Lần cuối: %@";
+"Today %@" = "Hôm nay %@";
+"Yesterday %@" = "Hôm qua %@";
+"%ld monitors" = "%ld màn hình";
+"Click a computer and type its password. Right-click to rename or remove." = "Bấm vào máy rồi nhập mật khẩu. Nhấp phải để đổi tên hoặc xóa.";
+
+/* Personal: audit fixes */
+"Disconnect from %@?" = "Ngắt kết nối khỏi %@?";
+"Reconnecting needs the password from the Windows computer again." = "Kết nối lại sẽ cần nhập lại mật khẩu từ máy Windows.";
+"Arrange" = "Sắp xếp";
+"Keyboard Shortcuts" = "Phím tắt";
+"Keyboard Shortcuts…" = "Phím tắt…";
+"⌃⌥⌘ shortcuts always stay on this Mac, even while keys go to the other computer." = "Phím tắt ⌃⌥⌘ luôn ở lại trên Mac này, kể cả khi phím đang được gửi sang máy kia.";
+"Tabs and windows" = "Tab và cửa sổ";
+"Remote computer" = "Máy từ xa";
+"Monitors and view" = "Màn hình và hiển thị";
+"Monitor 1–9" = "Màn hình 1–9";
+"Back to the remote screen from chat" = "Từ chat quay về màn hình remote";
+"New line in a message" = "Xuống dòng trong tin nhắn";
+"Delete old saved passwords" = "Xóa mật khẩu cũ đã lưu";
+"MacViewer no longer saves passwords. This removes any left in macOS Keychain from earlier versions." = "MacViewer không còn lưu mật khẩu. Nút này xóa các mật khẩu còn sót trong Keychain từ phiên bản trước.";
+"The remote cursor and wallpaper are always off in this build." = "Bản này luôn tắt con trỏ và hình nền của máy từ xa.";
+"%ld unread messages" = "%ld tin chưa đọc";
 "UltraViewer declined the partner lookup (code %@)." = "UltraViewer đã từ chối tìm máy đối tác (mã %@).";
 "This partner ID has too many digits. UltraViewer IDs usually have 9 digits." = "ID đối tác này có quá nhiều chữ số. ID UltraViewer thường có 9 chữ số.";

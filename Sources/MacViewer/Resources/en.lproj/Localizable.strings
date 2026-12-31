@@ -112,6 +112,7 @@
 "Keyboard input is unavailable with this Windows UltraViewer version. Mouse and clipboard still work; update UltraViewer on the Windows computer to type." = "Keyboard input is unavailable with this Windows UltraViewer version. Mouse and clipboard still work; update UltraViewer on the Windows computer to type.";
 "Display size" = "Display size";
 "Fit to window" = "Fit to window";
+"Local Pointer" = "Local Pointer";
 "Actual size (100%)" = "Actual size (100%)";
 "Fit" = "Fit";
 "Actual" = "Actual";
@@ -551,8 +552,195 @@
 "Allow all connections without asking" = "Allow all connections without asking";
 "Skips the approval prompt. Anyone with this Mac’s ID and password can see and control it while sharing is on." = "Skips the approval prompt. Anyone with this Mac’s ID and password can see and control it while sharing is on.";
 "The viewer stopped responding." = "The viewer stopped responding.";
+"Registering this Mac" = "Registering this Mac";
+"Finding the Windows computer" = "Finding the Windows computer";
+"Connecting to the Windows computer" = "Connecting to the Windows computer";
+"Waiting for Windows to accept" = "Waiting for Windows to accept";
+"Loading the screen" = "Loading the screen";
+"Someone at the Windows computer needs to click Accept." = "Someone at the Windows computer needs to click Accept.";
+"This is taking longer than usual. MacViewer keeps trying other servers." = "This is taking longer than usual. MacViewer keeps trying other servers.";
+"Registering this Mac…" = "Registering this Mac…";
+"Connecting to the Windows computer…" = "Connecting to the Windows computer…";
+"Waiting for Windows to accept the session…" = "Waiting for Windows to accept the session…";
+"Refreshing the Windows screen…" = "Refreshing the Windows screen…";
+"The UltraViewer ID servers did not answer. Try again in a moment." = "The UltraViewer ID servers did not answer. Try again in a moment.";
+"Back" = "Back";
+"Close tab" = "Close tab";
+"Close Tab" = "Close Tab";
+"Next Tab" = "Next Tab";
+"Previous Tab" = "Previous Tab";
+"Disconnect all" = "Disconnect all";
+"Open sessions" = "Open sessions";
+"Show this computer" = "Show this computer";
+"Each computer opens in its own tab. You can stay connected to several at once." = "Each computer opens in its own tab. You can stay connected to several at once.";
+"Every session stays connected. Switch between them with the tabs above." = "Every session stays connected. Switch between them with the tabs above.";
+"Connect to another computer or share this Mac" = "Connect to another computer or share this Mac";
+"Connect to another computer" = "Connect to another computer";
+"Disconnect and close this tab" = "Disconnect and close this tab";
+"Controlling" = "Controlling";
+"Click to stop sending your keyboard and mouse" = "Click to stop sending your keyboard and mouse";
+"Click to control the other computer with your keyboard and mouse" = "Click to control the other computer with your keyboard and mouse";
+"Actions: Ctrl-Alt-Delete, lock, restart" = "Actions: Ctrl-Alt-Delete, lock, restart";
+"Display, audio and image quality settings" = "Display, audio and image quality settings";
+"Click to connect. Right-click to rename or remove." = "Click to connect. Right-click to rename or remove.";
+"Open" = "Open";
+"Use ⌘ as Ctrl (Windows)" = "Use ⌘ as Ctrl (Windows)";
+"Send ⌘ shortcuts to the other computer" = "Send ⌘ shortcuts to the other computer";
+"Ping %ld ms" = "Ping %ld ms";
+"Round trip to the other computer: %ld ms" = "Round trip to the other computer: %ld ms";
+"Connect to a computer" = "Connect to a computer";
+"Enter the ID and password shown in UltraViewer on the other computer." = "Enter the ID and password shown in UltraViewer on the other computer.";
+"The Windows connection timed out." = "The Windows connection timed out.";
+"The partner computer is not running UltraViewer or is not connected to the internet. Check the ID and ask the partner to open UltraViewer." = "The partner computer is not running UltraViewer or is not connected to the internet. Check the ID and ask the partner to open UltraViewer.";
+"UltraViewer does not recognise this partner ID. Check the ID and try again." = "UltraViewer does not recognise this partner ID. Check the ID and try again.";
+"The partner uses a newer UltraViewer version than this app supports." = "The partner uses a newer UltraViewer version than this app supports.";
+"UltraViewer refused the connection because of the partner's license." = "UltraViewer refused the connection because of the partner's license.";
 "UltraViewer rejected the partner password." = "UltraViewer rejected the partner password.";
-"UltraViewer could not find a computer with this ID. Check the ID shown on the other computer." = "UltraViewer could not find a computer with this ID. Check the ID shown on the other computer.";
-"The partner computer is not online in UltraViewer." = "The partner computer is not online in UltraViewer.";
+"UltraViewer returned an incomplete partner address." = "UltraViewer returned an incomplete partner address.";
+"The Windows computer blocked this connection." = "The Windows computer blocked this connection.";
+"This Windows UltraViewer version is not supported yet." = "This Windows UltraViewer version is not supported yet.";
+"The Windows computer returned incomplete screen information." = "The Windows computer returned incomplete screen information.";
+"The Windows computer has enabled view-only access." = "The Windows computer has enabled view-only access.";
+"The UltraViewer service address is invalid." = "The UltraViewer service address is invalid.";
+"The UltraViewer service address could not be resolved. Check the connection and try again." = "The UltraViewer service address could not be resolved. Check the connection and try again.";
+"UltraViewer is asking for a security check. Complete it to continue." = "UltraViewer is asking for a security check. Complete it to continue.";
+"Security check" = "Security check";
+"UltraViewer runs a quick security check for this Mac. This can happen after many connections in a short time. It completes on its own — just keep this window open for a moment." = "UltraViewer runs a quick security check for this Mac. This can happen after many connections in a short time. It completes on its own — just keep this window open for a moment.";
+"The security check page could not be opened." = "The security check page could not be opened.";
+"The security check page could not be opened. Check the internet connection and try again." = "The security check page could not be opened. Check the internet connection and try again.";
+"Try again" = "Try again";
+"Reload" = "Reload";
+
+/* PERSONAL-HOOK: independent monitor windows. */
+"Open monitors in separate windows" = "Open monitors in separate windows";
+"Arrange monitor windows" = "Arrange monitor windows";
+"This monitor is unavailable. Waiting for its desktop image." = "This monitor is unavailable. Waiting for its desktop image.";
+
+/* PERSONAL-HOOK: explicit remote controls. */
+"Remote tools" = "Remote tools";
+"Connect to enable remote tools" = "Connect to enable remote tools";
+"Remote monitors" = "Remote monitors";
+"Keyboard & mouse" = "Keyboard & mouse";
+"Sharing & audio" = "Sharing & audio";
+"Capture & recording" = "Capture & recording";
+"Remote actions" = "Remote actions";
+"Send files…" = "Send files…";
+"Custom image quality" = "Custom image quality";
+"Remote tools stay visible. Connect to a computer to use them." = "Remote tools stay visible. Connect to a computer to use them.";
+"The other computer has not allowed keyboard and mouse control." = "The other computer has not allowed keyboard and mouse control.";
+"The remote computer has not provided a monitor list. Separate monitor views require that information." = "The remote computer has not provided a monitor list. Separate monitor views require that information.";
+"Connect to see the remote monitors. Each can open in its own fit window." = "Connect to see the remote monitors. Each can open in its own fit window.";
+"Open monitor %ld in a fit window" = "Open monitor %ld in a fit window";
+"More options" = "More options";
+"After connecting, choose a remote monitor or open each monitor in its own fit window." = "After connecting, choose a remote monitor or open each monitor in its own fit window.";
+
+/* Personal: Interface size */
+"Appearance" = "Appearance";
+"Interface size" = "Interface size";
+"Small" = "Small";
+"Medium" = "Medium";
+"Large" = "Large";
+"Extra large" = "Extra large";
+"Scales Home, tabs and the session toolbar. Useful on large or distant screens." = "Scales Home, tabs and the session toolbar. Useful on large or distant screens.";
+"Show MacViewer in the menu bar" = "Show MacViewer in the menu bar";
+"Connect to recent computers from the menu bar. Closing the window keeps sessions running." = "Connect to recent computers from the menu bar. Closing the window keeps sessions running.";
+"Actual size" = "Actual size";
+"Native pixels" = "Native pixels";
+
+/* Personal: one-row toolbar */
+"Chat & Files" = "Chat & Files";
+"View" = "View";
+"Monitors" = "Monitors";
+"Split" = "Split";
+"Open every remote monitor in its own window, fitted" = "Open every remote monitor in its own window, fitted";
+"All" = "All";
+"Open monitor %ld in its own window" = "Open monitor %ld in its own window";
+"Open this computer in a new window" = "Open this computer in a new window";
+"Stop connecting and close this tab" = "Stop connecting and close this tab";
+"Selected" = "Selected";
+
+/* Personal: Home */
+"Connect to Another Computer…" = "Connect to Another Computer…";
+"My computers" = "My computers";
+"Click to connect. Right-click to rename, change the password or remove." = "Click to connect. Right-click to rename, change the password or remove.";
+"Computers you connect to appear here. Next time, one click reconnects." = "Computers you connect to appear here. Next time, one click reconnects.";
+"Connect with a different password…" = "Connect with a different password…";
+"Forget saved password" = "Forget saved password";
+"Open — click to show" = "Open — click to show";
+"Connecting…" = "Connecting…";
+"Password needed" = "Password needed";
+"Remember" = "Remember";
+
+/* Personal: menu bar */
+"Quit MacViewer?" = "Quit MacViewer?";
+"Quitting disconnects %ld open sessions." = "Quitting disconnects %ld open sessions.";
+"Quit" = "Quit";
+"Open MacViewer" = "Open MacViewer";
+"Quit MacViewer" = "Quit MacViewer";
+
+/* Personal: detachable tabs */
+"Open in New Window" = "Open in New Window";
+"Bring Back to Main Window" = "Bring Back to Main Window";
+"Open in its own window. Click to bring that window forward." = "Open in its own window. Click to bring that window forward.";
+
+/* Personal: estimated monitors */
+"Monitors (estimated)" = "Monitors (estimated)";
+"This computer did not report its monitors. MacViewer splits the desktop into equal parts." = "This computer did not report its monitors. MacViewer splits the desktop into equal parts.";
+
+/* Personal: merge monitor windows */
+"Merge" = "Merge";
+"Close the monitor windows and view this computer in one window again" = "Close the monitor windows and view this computer in one window again";
+"Close monitor windows" = "Close monitor windows";
+
+/* Personal: session tools */
+"Lock" = "Lock";
+"Ctrl-Alt-Del" = "Ctrl-Alt-Del";
+"Turn on Control to use this." = "Turn on Control to use this.";
+"Connect to a computer to use this." = "Connect to a computer to use this.";
+"%ld files to accept" = "%ld files to accept";
+"%ld files" = "%ld files";
+"Show file transfers in chat" = "Show file transfers in chat";
+"Lock the remote screen (⌃⌥⌘L)" = "Lock the remote screen (⌃⌥⌘L)";
+"Send Ctrl-Alt-Delete (⌃⌥⌘⌫)" = "Send Ctrl-Alt-Delete (⌃⌥⌘⌫)";
+"Open chat" = "Open chat";
+"Drag to resize the chat" = "Drag to resize the chat";
+
+/* Personal: aspect fit */
+"Fit window to the remote screen" = "Fit window to the remote screen";
+
+/* Personal: chat */
+"Send this message" = "Send this message";
+"Quick replies" = "Quick replies";
+"One message per line. They appear as buttons above the chat box and send with one click." = "One message per line. They appear as buttons above the chat box and send with one click.";
+
+/* Personal: richer Home */
+"Search name or ID" = "Search name or ID";
+"Clear the list of computers?" = "Clear the list of computers?";
+"Names and last connection details on this Mac are removed. Computers can be added again by connecting." = "Names and last connection details on this Mac are removed. Computers can be added again by connecting.";
+"Paused" = "Paused";
+"Details" = "Details";
+"Last connected %@" = "Last connected %@";
+"Today %@" = "Today %@";
+"Yesterday %@" = "Yesterday %@";
+"%ld monitors" = "%ld monitors";
+"Click a computer and type its password. Right-click to rename or remove." = "Click a computer and type its password. Right-click to rename or remove.";
+
+/* Personal: audit fixes */
+"Disconnect from %@?" = "Disconnect from %@?";
+"Reconnecting needs the password from the Windows computer again." = "Reconnecting needs the password from the Windows computer again.";
+"Arrange" = "Arrange";
+"Keyboard Shortcuts" = "Keyboard Shortcuts";
+"Keyboard Shortcuts…" = "Keyboard Shortcuts…";
+"⌃⌥⌘ shortcuts always stay on this Mac, even while keys go to the other computer." = "⌃⌥⌘ shortcuts always stay on this Mac, even while keys go to the other computer.";
+"Tabs and windows" = "Tabs and windows";
+"Remote computer" = "Remote computer";
+"Monitors and view" = "Monitors and view";
+"Monitor 1–9" = "Monitor 1–9";
+"Back to the remote screen from chat" = "Back to the remote screen from chat";
+"New line in a message" = "New line in a message";
+"Delete old saved passwords" = "Delete old saved passwords";
+"MacViewer no longer saves passwords. This removes any left in macOS Keychain from earlier versions." = "MacViewer no longer saves passwords. This removes any left in macOS Keychain from earlier versions.";
+"The remote cursor and wallpaper are always off in this build." = "The remote cursor and wallpaper are always off in this build.";
+"%ld unread messages" = "%ld unread messages";
 "UltraViewer declined the partner lookup (code %@)." = "UltraViewer declined the partner lookup (code %@).";
 "This partner ID has too many digits. UltraViewer IDs usually have 9 digits." = "This partner ID has too many digits. UltraViewer IDs usually have 9 digits.";

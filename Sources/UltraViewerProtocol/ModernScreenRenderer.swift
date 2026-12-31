@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import OSLog
 import ImageIO
+import CSTBImage
 
 /// A completed software-rendered frame. The BGR24 compatibility view is top-down
 /// and tightly packed. Renderer frames retain native BGRA pixels for display.
@@ -64,6 +65,8 @@ public final class ModernScreenRenderer {
     public let height: Int
     public private(set) var tileSize: Int
     public private(set) var lastFrameNumber: Int32
+    /// Atlases no tile size could place; their regions kept older pixels.
+    public private(set) var skippedAtlases = 0
     public let limits: ModernScreenLimits
 
     private struct CachedRectangle {
@@ -145,11 +148,31 @@ public final class ModernScreenRenderer {
     /// and continues on corrupt input; this implementation rejects it explicitly.
     @discardableResult
     public func apply(_ message: ModernScreenFrameMessage) throws -> ModernScreenBitmap {
+        try apply(message, rawPixels: nil)
+    }
+
+    /// Same pipeline as `apply(_:)`, but accepts the command-1 main pixels
+    /// already decompressed by `decompressMainPixels`, and the auxiliary atlas
+    /// already decoded by `decodeAuxiliaryAtlas`, on another executor. The
+    /// sequence/cache/scroll semantics and error order are identical; passing
+    /// nil for either behaves exactly like the single-argument call.
+    @discardableResult
+    public func apply(_ message: ModernScreenFrameMessage, rawPixels suppliedPixels: Data?,
+                      atlas suppliedAtlas: Result<AuxiliaryAtlas, Error>? = nil) throws -> ModernScreenBitmap {
         let expectedSequence = Int64(lastFrameNumber) + 1
         guard Int64(message.frameNumber) == expectedSequence else {
             throw ModernScreenMessageError.sequenceMismatch(expected: expectedSequence, received: message.frameNumber)
         }
-        let rawPixels = try decodeMainPixels(message)
+        let rawPixels: Data
+        if let suppliedPixels {
+            let expected = try Self.expectedMainPixelsLength(message, limits: limits)
+            guard suppliedPixels.count == expected else {
+                throw ModernScreenMessageError.decompressedLengthMismatch(expected: expected, received: suppliedPixels.count)
+            }
+            rawPixels = suppliedPixels
+        } else {
+            rawPixels = try decodeMainPixels(message)
+        }
         var next = state
 
         // 0x06000c65 IL_01c9..032c: capture main→converter, then converter→main.
@@ -180,8 +203,13 @@ public final class ModernScreenRenderer {
 
         // IL_0512..0886: JPEG atlas tiles write full color directly to main.
         if !message.auxiliaryRectangles.isEmpty {
-            let atlas = try decodeAuxiliaryJPEG(message.auxiliaryJPEG)
+            // A supplied decode result (or its error) is used at the same point
+            // in the pipeline as the inline decode, so failures stay atomic.
+            let atlas = try suppliedAtlas?.get()
+                ?? Self.decodeAuxiliaryJPEG(message.auxiliaryJPEG, limits: limits)
+            let skippedBefore = skippedAtlases
             try applyAuxiliary(atlas, rectangles: message.auxiliaryRectangles, to: &next)
+            if skippedAtlases != skippedBefore { dumpSkippedAtlas(message) }
         }
 
         // IL_0995..0d8a: each packed raw rectangle stages at converter (0,0).
@@ -225,15 +253,7 @@ public final class ModernScreenRenderer {
     }
 
     private func decodeMainPixels(_ message: ModernScreenFrameMessage) throws -> Data {
-        var expected = 0
-        for region in message.mainRectangles {
-            try limits.checkGeometry(width: region.width, height: region.height)
-            let count = try Self.product(try Self.product(region.width, region.height), 2)
-            guard count <= limits.maximumDecompressedBytes - expected else {
-                throw ModernScreenMessageError.sizeLimitExceeded
-            }
-            expected += count
-        }
+        let expected = try Self.expectedMainPixelsLength(message, limits: limits)
         try decompressor.reset() // UVC #25 before #16, for every drawing mission.
         let decoded = try decompressor.append(message.compressedPixels)
         try decompressor.finish()
@@ -241,6 +261,42 @@ public final class ModernScreenRenderer {
             throw ModernScreenMessageError.decompressedLengthMismatch(expected: expected, received: decoded.count)
         }
         return decoded
+    }
+
+    /// Decompress the command-1 main pixels exactly like `apply` would.
+    ///
+    /// Pure and detached-task safe: every call owns a fresh decoder (with the
+    /// caller's screen dictionary) and validates geometry, the decompressed
+    /// budget and the exact length before returning. Pass the session's
+    /// dictionary so the output matches the inline renderer path.
+    public static func decompressMainPixels(_ message: ModernScreenFrameMessage,
+                                            limits: ModernScreenLimits = .init(),
+                                            dictionary: Data? = nil) throws -> Data {
+        try limits.validate()
+        let expected = try expectedMainPixelsLength(message, limits: limits)
+        let decoder = try ZstdScreenDecoder(maximumOutputBytes: limits.maximumDecompressedBytes,
+                                            dictionary: dictionary)
+        let decoded = try decoder.append(message.compressedPixels)
+        try decoder.finish()
+        guard decoded.count == expected else {
+            throw ModernScreenMessageError.decompressedLengthMismatch(expected: expected, received: decoded.count)
+        }
+        return decoded
+    }
+
+    /// Bounded sum of the packed RGB555 rectangles in one main drawing mission.
+    private static func expectedMainPixelsLength(_ message: ModernScreenFrameMessage,
+                                                 limits: ModernScreenLimits) throws -> Int {
+        var expected = 0
+        for region in message.mainRectangles {
+            try limits.checkGeometry(width: region.width, height: region.height)
+            let count = try product(try product(region.width, region.height), 2)
+            guard count <= limits.maximumDecompressedBytes - expected else {
+                throw ModernScreenMessageError.sizeLimitExceeded
+            }
+            expected += count
+        }
+        return expected
     }
 
     private struct CopyWindow {
@@ -318,13 +374,25 @@ public final class ModernScreenRenderer {
         return result
     }
 
-    private struct AuxiliaryAtlas {
+    /// A decoded auxiliary JPEG atlas. Opaque outside this module.
+    public struct AuxiliaryAtlas: Sendable {
         let width: Int
         let height: Int
         let pixels: Data // BGRA32, top-down; physical native rows are addressed in reverse
     }
 
-    private func decodeAuxiliaryJPEG(_ jpeg: Data) throws -> AuxiliaryAtlas {
+    /// Decodes the frame's auxiliary JPEG atlas without touching renderer
+    /// state, so it can run off the session actor next to
+    /// `decompressMainPixels`. Returns nil when the frame draws no atlas
+    /// tiles. A decode failure is returned, not thrown: `apply` rethrows it at
+    /// the same pipeline step as the inline path.
+    public static func decodeAuxiliaryAtlas(_ message: ModernScreenFrameMessage,
+                                            limits: ModernScreenLimits = .init()) -> Result<AuxiliaryAtlas, Error>? {
+        guard !message.auxiliaryRectangles.isEmpty else { return nil }
+        return Result { try decodeAuxiliaryJPEG(message.auxiliaryJPEG, limits: limits) }
+    }
+
+    private static func decodeAuxiliaryJPEG(_ jpeg: Data, limits: ModernScreenLimits) throws -> AuxiliaryAtlas {
         guard jpeg.count <= limits.maximumPayloadBytes,
               let source = CGImageSourceCreateWithData(jpeg as CFData,
                 [kCGImageSourceShouldCache: false] as CFDictionary),
@@ -340,31 +408,83 @@ public final class ModernScreenRenderer {
         try limits.checkAtlasGeometry(width: imageWidth, height: imageHeight)
         let pixelCount = try Self.product(imageWidth, imageHeight)
         let byteCount = try Self.product(pixelCount, 4)
-        guard let image = CGImageSourceCreateImageAtIndex(source, 0,
-                [kCGImageSourceShouldCache: false] as CFDictionary),
-              image.width == imageWidth, image.height == imageHeight else {
-            throw ModernScreenMessageError.invalidJPEG
-        }
+        // Decode on the CPU. ImageIO's hardware JPEG path hands these narrow,
+        // very tall atlases to AppleM2ScalerCSCDriver, which kernel-panics
+        // ("Failed to allocate tile array") on some Apple silicon Macs.
         var rgba = Data(count: byteCount)
-        let success = rgba.withUnsafeMutableBytes { bytes in
-            guard let context = CGContext(data: bytes.baseAddress, width: imageWidth, height: imageHeight,
-                                          bitsPerComponent: 8, bytesPerRow: imageWidth * 4,
-                                          space: CGColorSpaceCreateDeviceRGB(),
-                                          bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue
-                                            | CGImageAlphaInfo.premultipliedFirst.rawValue) else { return false }
-            context.setBlendMode(.copy)
-            context.interpolationQuality = .none
-            context.draw(image, in: CGRect(x: 0, y: 0, width: imageWidth, height: imageHeight))
-            return true
+        let success = jpeg.withUnsafeBytes { input in
+            rgba.withUnsafeMutableBytes { output in
+                guard let src = input.bindMemory(to: UInt8.self).baseAddress,
+                      let dst = output.bindMemory(to: UInt8.self).baseAddress else { return false }
+                return macviewer_decode_jpeg_bgra(src, input.count, Int32(imageWidth),
+                                                  Int32(imageHeight), dst) == 1
+            }
         }
         guard success else { throw ModernScreenMessageError.unsupportedJPEG }
         return AuxiliaryAtlas(width: imageWidth, height: imageHeight, pixels: rgba)
     }
 
+    private struct AtlasPlacement {
+        let sourceX, sourceY, width, height, destinationX, destinationY: Int
+    }
+
     private func applyAuxiliary(_ atlas: AuxiliaryAtlas, rectangles: [ScreenRegion], to state: inout State) throws {
+        let placements: [AtlasPlacement]
+        if let walk = try atlasWalk(atlas, rectangles: rectangles, tileSize: tileSize) {
+            placements = walk.placements
+        } else {
+            // The atlas does not fit the current tile size. Leave those regions as they
+            // were rather than fail the frame; the session asks for a fresh
+            // screen when it sees skippedAtlases grow.
+            Logger(subsystem: "dev.macviewer.app", category: "screen").error(
+                "Atlas skipped: atlas=\(atlas.width)x\(atlas.height) tile=\(self.tileSize) rectangles=\(rectangles.count)")
+            skippedAtlases += 1
+            return
+        }
+        let mainWidth = width
+        atlas.pixels.withUnsafeBytes { (source: UnsafeRawBufferPointer) in
+            state.mainPixels.withUnsafeMutableBytes { (target: UnsafeMutableRawBufferPointer) in
+                for tile in placements {
+                    for row in 0..<tile.height {
+                        // Native TurboJPEG flags1026 are bottom-up. An
+                        // address reversal preserves that order without
+                        // converting/copying the complete decoded atlas.
+                        let sourceOffset = ((atlas.height - 1 - tile.sourceY - row) * atlas.width + tile.sourceX) * 4
+                        let destination = ((tile.destinationY + row) * mainWidth + tile.destinationX) * 4
+                        target.baseAddress!.advanced(by: destination).copyMemory(
+                            from: source.baseAddress!.advanced(by: sourceOffset), byteCount: tile.width * 4)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Keeps the first few unplaceable atlases (JPEG plus its rectangle list)
+    /// in Caches/dev.macviewer.app/atlas-dumps so the packing can be studied.
+    private func dumpSkippedAtlas(_ message: ModernScreenFrameMessage) {
+        guard Bundle.main.bundleIdentifier == "dev.macviewer.app",
+              let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return }
+        let directory = caches.appendingPathComponent("dev.macviewer.app/atlas-dumps", isDirectory: true)
+        let existing = (try? FileManager.default.contentsOfDirectory(atPath: directory.path))?.count ?? 0
+        guard existing < 10 else { return }
+        let name = "atlas-\(Int(Date().timeIntervalSince1970 * 1000))"
+        let rectangles = message.auxiliaryRectangles.map { [$0.x, $0.y, $0.width, $0.height] }
+        let info: [String: Any] = ["screenWidth": width, "screenHeight": height, "tileSize": tileSize,
+                                   "rectangles": rectangles]
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try message.auxiliaryJPEG.write(to: directory.appendingPathComponent(name + ".jpg"))
+            try JSONSerialization.data(withJSONObject: info)
+                .write(to: directory.appendingPathComponent(name + ".json"))
+        } catch {}
+    }
+
+    /// The recovered atlas cursor, or nil when it leaves the atlas.
+    private func atlasWalk(_ atlas: AuxiliaryAtlas, rectangles: [ScreenRegion], tileSize: Int)
+        throws -> (placements: [AtlasPlacement], lastColumn: Int)? {
+        var placements: [AtlasPlacement] = []
         var sourceColumn = 0
         var sourceY = 0
-        var tileCount = 0
         for rectangle in rectangles {
             guard isInside(rectangle, width: width, height: height) else {
                 throw ModernScreenMessageError.invalidGeometry
@@ -372,10 +492,9 @@ public final class ModernScreenRenderer {
             // Recovered loop order: destination x outside, destination y inside.
             for dx in stride(from: 0, to: rectangle.width, by: tileSize) {
                 for dy in stride(from: 0, to: rectangle.height, by: tileSize) {
-                    guard tileCount < limits.maximumAuxiliaryTiles else {
+                    guard placements.count < limits.maximumAuxiliaryTiles else {
                         throw ModernScreenMessageError.sizeLimitExceeded
                     }
-                    tileCount += 1
                     let tileWidth = min(tileSize, rectangle.width - dx)
                     let tileHeight = min(tileSize, rectangle.height - dy)
                     if sourceY + tileHeight > atlas.height {
@@ -385,28 +504,16 @@ public final class ModernScreenRenderer {
                     let sourceX = try Self.product(sourceColumn, tileSize)
                     guard tileWidth <= atlas.width, tileHeight <= atlas.height,
                           sourceX <= atlas.width - tileWidth, sourceY <= atlas.height - tileHeight else {
-                        Logger(subsystem: "dev.macviewer.app", category: "screen").error(
-                            "Atlas bounds: atlas=\(atlas.width)x\(atlas.height) tile=\(self.tileSize) source=\(sourceX),\(sourceY) size=\(tileWidth)x\(tileHeight) rectangle=\(rectangle.x),\(rectangle.y),\(rectangle.width),\(rectangle.height)")
-                        throw ModernScreenMessageError.auxiliaryAtlasOutOfBounds
+                        return nil
                     }
-                    let mainWidth = width
-                    atlas.pixels.withUnsafeBytes { (source: UnsafeRawBufferPointer) in
-                        state.mainPixels.withUnsafeMutableBytes { (target: UnsafeMutableRawBufferPointer) in
-                            for row in 0..<tileHeight {
-                                // Native TurboJPEG flags1026 are bottom-up. An
-                                // address reversal preserves that order without
-                                // converting/copying the complete decoded atlas.
-                                let sourceOffset = ((atlas.height - 1 - sourceY - row) * atlas.width + sourceX) * 4
-                                let destination = ((rectangle.y + dy + row) * mainWidth + rectangle.x + dx) * 4
-                                target.baseAddress!.advanced(by: destination).copyMemory(
-                                    from: source.baseAddress!.advanced(by: sourceOffset), byteCount: tileWidth * 4)
-                            }
-                        }
-                    }
+                    placements.append(AtlasPlacement(sourceX: sourceX, sourceY: sourceY,
+                        width: tileWidth, height: tileHeight,
+                        destinationX: rectangle.x + dx, destinationY: rectangle.y + dy))
                     sourceY += tileHeight
                 }
             }
         }
+        return (placements, sourceColumn)
     }
 
     private func isInside(_ region: ScreenRegion, width: Int, height: Int) -> Bool {

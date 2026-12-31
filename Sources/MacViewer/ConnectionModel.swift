@@ -36,8 +36,14 @@ final class ConnectionModel: ObservableObject {
     static let computerAudioKey = "MacViewer.computerAudio"
     /// Persisted remote-cursor overlay preference; on when no value is stored.
     static let showRemoteCursorKey = "MacViewer.showRemoteCursor"
+    static let localPointerKey = "MacViewer.localPointer"
     private static let recentPartnersKey = "MacViewer.recentPartners"
     private static let partnerNamesKey = "MacViewer.partnerNames"
+
+    /// Per-partner ⌘ → Control mapping; on unless turned off for that computer.
+    static func swapCommandControlKey(for partnerID: String) -> String {
+        "MacViewer.swapCommandControl.\(partnerID)"
+    }
 
     /// Per-partner monitor choice; 0 means "all monitors". Kept on this Mac only.
     static func selectedMonitorKey(for partnerID: String) -> String {
@@ -72,6 +78,8 @@ final class ConnectionModel: ObservableObject {
             let size = displayedFrame.map { CGSize(width: $0.image.width, height: $0.image.height) }
             if displayedSize != size { displayedSize = size }
             screenFeed.show(displayedFrame?.image)
+            // PERSONAL-HOOK: independent monitor windows share this decoded desktop.
+            monitorWindows.refreshFrames()
         }
     }
     /// Pixel size of the whole remote desktop, or nil before the first frame.
@@ -79,6 +87,12 @@ final class ConnectionModel: ObservableObject {
     /// Pixel size of the shown monitor, or nil while no image is shown.
     @Published private(set) var displayedSize: CGSize?
     let screenFeed = RemoteScreenFeed()
+    // PERSONAL-HOOK: presentation only; no extra relay or decoder.
+    lazy var monitorWindows = PersonalMonitorWindows(model: self)
+    // PERSONAL-HOOK: typed wrong-password signal for one-click reconnect.
+    @Published private(set) var lastFailureIsWrongPassword = false
+    // PERSONAL-HOOK: monitors guessed from the desktop size when the host sends none.
+    @Published private(set) var monitorsAreEstimated = false
     @Published private(set) var selectedMonitor = 0
     /// Explains a selected monitor that cannot be cropped from the received
     /// desktop image. The whole desktop is shown (and input is not offset), so
@@ -91,6 +105,15 @@ final class ConnectionModel: ObservableObject {
     @Published private(set) var computerAudioEnabled = false
     @Published private(set) var isChangingAudio = false
     @Published private(set) var showRemoteCursor = true
+    /// Draws the remote cursor shape at the local mouse position while in
+    /// control, so the pointer does not wait for a frame round trip.
+    @Published private(set) var localPointer = false
+    /// Every screen view (main and per-monitor windows) needs the cursor shape.
+    var drawsRemoteCursor: Bool { showRemoteCursor || localPointer }
+    /// Latest round trip to the other computer, or nil before the first ping.
+    @Published private(set) var pingMilliseconds: Int?
+    /// Mac shortcuts reach the other computer with Control (⌘C → Ctrl+C).
+    @Published private(set) var swapCommandControl = true
     /// Explains that this peer version cannot receive keyboard messages; the UI
     /// must not claim working typing while the encoder drops every key.
     @Published private(set) var keyboardNotice: String?
@@ -130,11 +153,13 @@ final class ConnectionModel: ObservableObject {
         self.audioPlayer = audioPlayer ?? RemoteAudioPlayer(defaults: defaults)
         self.inputBufferCapacity = inputBufferCapacity
         defaults.register(defaults: [Self.rememberPartnersKey: true, Self.rememberPasswordKey: true,
-                                      Self.showRemoteCursorKey: true])
-        rememberPassword = defaults.bool(forKey: Self.rememberPasswordKey)
-        showRemoteCursor = defaults.bool(forKey: Self.showRemoteCursorKey)
+                                      Self.showRemoteCursorKey: true,
+                                      Self.localPointerKey: false])
+        rememberPassword = defaults.bool(forKey: Self.rememberPasswordKey) && PersonalPrivacy.savesPasswords // PERSONAL-HOOK
+        showRemoteCursor = defaults.bool(forKey: Self.showRemoteCursorKey) && PersonalPrivacy.showsRemoteCursor // PERSONAL-HOOK
+        localPointer = defaults.bool(forKey: Self.localPointerKey)
         recentPartners = defaults.bool(forKey: Self.rememberPartnersKey)
-            ? Array((defaults.stringArray(forKey: Self.recentPartnersKey) ?? []).prefix(10))
+            ? Array((defaults.stringArray(forKey: Self.recentPartnersKey) ?? []).prefix(PersonalComputerHistory.limit)) // PERSONAL-HOOK
             : []
         partnerNames = defaults.dictionary(forKey: Self.partnerNamesKey) as? [String: String] ?? [:]
         self.audioPlayer.onPlaybackError = { [weak self] error in self?.audioPlaybackFailed(error) }
@@ -157,11 +182,15 @@ final class ConnectionModel: ObservableObject {
     }
 
     func setRememberPassword(_ enabled: Bool) {
+        let enabled = enabled && PersonalPrivacy.savesPasswords // PERSONAL-HOOK: never save passwords.
         rememberPassword = enabled
         defaults.set(enabled, forKey: Self.rememberPasswordKey)
         credentialMessage = nil
         if enabled, !isSessionActive, password.isEmpty { fillSavedPassword() }
     }
+
+    // PERSONAL-HOOK: forget one computer's saved password from a Home tile.
+    func forgetSavedPassword(forID identifier: String) { try? credentials.remove(forID: Self.normalizeID(identifier)) }
 
     func forgetSavedPasswords() {
         pendingCredential = nil
@@ -204,8 +233,10 @@ final class ConnectionModel: ObservableObject {
         let suppliedPassword = password
         password = ""
         partnerID = identifier
+        swapCommandControl = defaults.object(forKey: Self.swapCommandControlKey(for: identifier)) as? Bool ?? true
         errorMessage = nil
         credentialMessage = nil
+        pingMilliseconds = nil
         remoteInfo = nil
         frame = nil
         displayedFrame = nil; selectedMonitor = 0
@@ -215,6 +246,8 @@ final class ConnectionModel: ObservableObject {
         restoreControlAfterRefresh = false
         phase = .connecting
         status = "Connecting to \(identifier)…"
+        lastFailureIsWrongPassword = false // PERSONAL-HOOK: typed wrong-password signal.
+        monitorsAreEstimated = false // PERSONAL-HOOK: estimated monitors.
         let activeGeneration = UUID()
         generation = activeGeneration
         pendingCredential = (identifier, suppliedPassword)
@@ -244,6 +277,15 @@ final class ConnectionModel: ObservableObject {
             } catch {
                 guard generation == activeGeneration else { return }
                 fail(error)
+                if case let UltraViewerRelaySession.Failure.verificationRequired(challenge) = error {
+                    let failedGeneration = generation
+                    SecurityCheckCenter.shared.present(challenge) { [weak self] in
+                        // Retry only if nothing else happened in this tab meanwhile.
+                        guard let self, generation == failedGeneration, !isSessionActive else { return }
+                        partnerID = identifier; password = suppliedPassword
+                        connect()
+                    }
+                }
             }
         }
     }
@@ -260,6 +302,7 @@ final class ConnectionModel: ObservableObject {
         tools.deactivate()
         adapter.disconnect()
         phase = .disconnected
+        pingMilliseconds = nil
         status = "You disconnected from the remote computer."
         frame = nil
         displayedFrame = nil
@@ -287,6 +330,7 @@ final class ConnectionModel: ObservableObject {
             guard inputBuffer?.isFinished == false else { return }
         } else { enqueueInput(.releaseAll) }
         controlEnabled = enabled
+        if enabled { setWallpaperVisible(false) } // PERSONAL-HOOK: remote wallpaper always off.
     }
 
     func send(_ input: RemoteInput) {
@@ -302,7 +346,41 @@ final class ConnectionModel: ObservableObject {
             default: translated = input
             }
         } else { translated = input }
-        enqueueInput(translated)
+        sendCanvasInput(translated)
+    }
+
+    // PERSONAL-HOOK: detached monitors already translate into canvas pixels.
+    func sendCanvasInput(_ input: RemoteInput) {
+        guard phase == .connected, controlEnabled else { return }
+        let mapped = swapCommandControl ? input.sendingCommandAsControl() : input
+        if heldForPaste != nil { heldForPaste?.append(mapped); return }
+        if mapped.isPastePress, tools.mayHaveUnsentClipboard {
+            // The clipboard poll runs every 0.5 s and the keys go at once, so a
+            // quick copy-then-paste could paste the old text on Windows. Send
+            // the new text first and hold this and later input until it is out.
+            heldForPaste = [mapped]
+            let hold = UUID()
+            pasteHold = hold
+            Task { [weak self] in
+                await self?.tools.pollClipboardOnce()
+                self?.releaseHeldPaste(hold)
+            }
+            // A stalled send must not freeze the keyboard: paste anyway.
+            Task { [weak self] in
+                try? await Task.sleep(seconds: 1)
+                self?.releaseHeldPaste(hold)
+            }
+            return
+        }
+        enqueueInput(mapped)
+    }
+
+    func setSwapCommandControl(_ enabled: Bool) {
+        guard enabled != swapCommandControl else { return }
+        // Release keys held under the old mapping before it changes.
+        if phase == .connected, controlEnabled { enqueueInput(.releaseAll) }
+        swapCommandControl = enabled
+        defaults.set(enabled, forKey: Self.swapCommandControlKey(for: normalizedPartnerID))
     }
 
     func selectMonitor(_ index: Int) {
@@ -359,10 +437,18 @@ final class ConnectionModel: ObservableObject {
     }
 
     func setShowRemoteCursor(_ enabled: Bool) {
+        let enabled = enabled && PersonalPrivacy.showsRemoteCursor // PERSONAL-HOOK: remote cursor always off.
         showRemoteCursor = enabled
         defaults.set(enabled, forKey: Self.showRemoteCursorKey)
         updateRemoteCursor()
-        sendCommands([RemoteControlCommands.cursorPositions(enabled: enabled)], requiresControl: false)
+        sendCommands([RemoteControlCommands.cursorPositions(enabled: enabled || localPointer)], requiresControl: false)
+    }
+
+    func setLocalPointer(_ enabled: Bool) {
+        localPointer = enabled
+        defaults.set(enabled, forKey: Self.localPointerKey)
+        updateRemoteCursor()
+        sendCommands([RemoteControlCommands.cursorPositions(enabled: showRemoteCursor || enabled)], requiresControl: false)
     }
 
     func setComputerAudioEnabled(_ enabled: Bool) {
@@ -437,6 +523,7 @@ final class ConnectionModel: ObservableObject {
     }
 
     func setWallpaperVisible(_ visible: Bool) {
+        let visible = visible && PersonalPrivacy.showsRemoteWallpaper // PERSONAL-HOOK: remote wallpaper always off.
         sendCommands([RemoteControlCommands.wallpaper(visible: visible)], requiresControl: true)
     }
 
@@ -497,7 +584,9 @@ final class ConnectionModel: ObservableObject {
     }
 
     private func updateRemoteCursor() {
-        guard showRemoteCursor, phase == .connected, displayedFrame != nil, let info = remoteInfo else {
+        // PERSONAL-HOOK: each monitor projects the original cursor independently.
+        monitorWindows.refreshCursor(cursorPresenter.snapshot)
+        guard drawsRemoteCursor, phase == .connected, displayedFrame != nil, let info = remoteInfo else {
             remoteCursor = nil
             return
         }
@@ -537,6 +626,17 @@ final class ConnectionModel: ObservableObject {
         defaults.removeObject(forKey: Self.partnerNamesKey)
     }
 
+    /// Re-reads history and nicknames that another session's model changed.
+    func reloadHistory() {
+        recentPartners = defaults.bool(forKey: Self.rememberPartnersKey)
+            ? Array((defaults.stringArray(forKey: Self.recentPartnersKey) ?? []).prefix(PersonalComputerHistory.limit)) // PERSONAL-HOOK
+            : []
+        partnerNames = defaults.dictionary(forKey: Self.partnerNamesKey) as? [String: String] ?? [:]
+    }
+
+    /// The ID this model connects to, without spaces or dashes.
+    var normalizedTarget: String { normalizedPartnerID }
+
     func partnerName(_ identifier: String) -> String? {
         partnerNames[Self.normalizeID(identifier)]
     }
@@ -574,7 +674,8 @@ final class ConnectionModel: ObservableObject {
             startInput()
             // Start in control when the partner allows it; View only stays one click away.
             if info.allowsRemoteInput { controlEnabled = true }
-            sendCommands([RemoteControlCommands.cursorPositions(enabled: showRemoteCursor)], requiresControl: false)
+            if controlEnabled { setWallpaperVisible(false) } // PERSONAL-HOOK: remote wallpaper always off.
+            sendCommands([RemoteControlCommands.cursorPositions(enabled: drawsRemoteCursor)], requiresControl: false)
             let token = generation
             tools.activate(sendChat: { [weak self] text in
                 guard let self, generation == token, phase == .connected else { throw CancellationError() }
@@ -601,9 +702,17 @@ final class ConnectionModel: ObservableObject {
         case let .frame(newFrame):
             guard phase == .connected else { return }
             frame = newFrame
+            // PERSONAL-HOOK: estimate monitors when the host sends no monitor list.
+            if let info = remoteInfo, let estimate = PersonalEstimatedMonitors.update(
+                info, image: newFrame.image, wasEstimated: monitorsAreEstimated) {
+                remoteInfo = estimate.info
+                monitorsAreEstimated = estimate.isEstimated
+                selectedMonitor = savedMonitorSelection(for: estimate.info)
+            }
             updateDisplayedFrame()
         case let .screenGeometryChanged(info):
             guard phase == .connected else { return }
+            if !info.monitors.isEmpty { monitorsAreEstimated = false } // PERSONAL-HOOK: the host's list wins.
             let previous = remoteInfo
             var merged = info
             // A re-init that omits part 8 (monitor metadata) is not evidence that
@@ -676,6 +785,9 @@ final class ConnectionModel: ObservableObject {
             guard phase == .connected, computerAudioEnabled else { return }
             do { try audioPlayer.play(pcm) }
             catch { audioPlaybackFailed(error) }
+        case let .latency(milliseconds):
+            guard phase == .connected else { return }
+            pingMilliseconds = Int(milliseconds.rounded())
         case let .cursor(message):
             guard phase == .connected else { return }
             if let hash = cursorPresenter.consume(message) {
@@ -690,7 +802,7 @@ final class ConnectionModel: ObservableObject {
         guard defaults.bool(forKey: Self.rememberPartnersKey) else { return }
         recentPartners.removeAll { $0 == identifier }
         recentPartners.insert(identifier, at: 0)
-        recentPartners = Array(recentPartners.prefix(10))
+        recentPartners = Array(recentPartners.prefix(PersonalComputerHistory.limit)) // PERSONAL-HOOK: keep 30
         defaults.set(recentPartners, forKey: Self.recentPartnersKey)
     }
 
@@ -704,9 +816,12 @@ final class ConnectionModel: ObservableObject {
         cursorPresenter.reset(); remoteCursor = nil
         tools.deactivate()
         adapter.disconnect()
+        pingMilliseconds = nil
         phase = .disconnected
         status = hadConnected ? "The remote session ended with an error." : "The connection could not be established."
         errorMessage = connectionErrorText(error)
+        // PERSONAL-HOOK: typed wrong-password signal.
+        if case UltraViewerRelaySession.Failure.wrongPassword = error { lastFailureIsWrongPassword = true }
         frame = nil
         displayedFrame = nil; selectedMonitor = 0
         monitorNotice = nil
@@ -766,7 +881,26 @@ final class ConnectionModel: ObservableObject {
         }
     }
 
+    /// Input waiting for a just-copied clipboard to be sent before a paste.
+    private var heldForPaste: [RemoteInput]?
+    /// Identifies the current hold, so an older paste's timer cannot release it.
+    private var pasteHold: UUID?
+
+    private func releaseHeldPaste(_ hold: UUID) {
+        guard pasteHold == hold, let held = heldForPaste else { return }
+        heldForPaste = nil
+        pasteHold = nil
+        guard phase == .connected else { return }
+        for input in held { enqueueInput(input) }
+    }
+
     private func enqueueInput(_ input: RemoteInput) {
+        // A release must follow the held paste, never overtake it: otherwise
+        // the paste keys arrive after the release and stay down on Windows.
+        if heldForPaste != nil {
+            heldForPaste?.append(input)
+            return
+        }
         guard let buffer = inputBuffer, !buffer.isFinished else { return }
         do { try buffer.enqueue(input) }
         catch {
@@ -801,6 +935,8 @@ final class ConnectionModel: ObservableObject {
         inputBuffer?.finish()
         inputBuffer = nil
         inputOverflow = nil
+        heldForPaste = nil
+        pasteHold = nil
         inputTask?.cancel()
         inputTask = nil
     }

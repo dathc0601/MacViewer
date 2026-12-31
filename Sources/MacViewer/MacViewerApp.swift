@@ -5,33 +5,37 @@ import UltraViewerProtocol
 @main
 struct MacViewerApp: App {
     @StateObject private var model: ConnectionModel
+    @StateObject private var sessions: SessionsModel
     @StateObject private var agents: AgentBridge
     @StateObject private var hosting = MacHostingModel()
-    @StateObject private var capture = RemoteCaptureController()
     @StateObject private var updater = UpdateChecker()
     @NSApplicationDelegateAdaptor(MacViewerAppDelegate.self) private var applicationDelegate
     @AppStorage(AppLanguage.defaultsKey) private var language = AppLanguage.system.rawValue
 
     init() {
         let model = ConnectionModel(adapter: NativeUltraViewerAdapter())
+        let sessions = SessionsModel(form: model) { ConnectionModel(adapter: NativeUltraViewerAdapter()) }
         _model = StateObject(wrappedValue: model)
-        _agents = StateObject(wrappedValue: AgentBridge(model: model))
+        _sessions = StateObject(wrappedValue: sessions)
+        _agents = StateObject(wrappedValue: AgentBridge(sessions: sessions))
     }
 
     var body: some Scene {
         WindowGroup("MacViewer") {
-            ConnectionView(model: model, hosting: hosting, remoteCapture: capture, updater: updater, agents: agents)
+            ConnectionView(sessions: sessions, model: model, hosting: hosting, updater: updater, agents: agents)
                 .frame(minWidth: 960, minHeight: 680)
                 .onAppear {
-                    applicationDelegate.capture = capture
-                    applicationDelegate.model = model
+                    applicationDelegate.sessions = sessions
                     applicationDelegate.hosting = hosting
                     applicationDelegate.agents = agents
                     updater.startAutomaticChecks()
                     agents.start()
+                    PersonalStatusItem.shared.install(sessions: sessions, hosting: hosting) // PERSONAL-HOOK: menu bar icon.
                 }
                 .appLanguage()
+                .personalMetrics() // PERSONAL-HOOK: Interface size.
         }
+        .windowStyle(.hiddenTitleBar)
         .defaultWindowSize(width: 1120, height: 800)
         .commands {
             CommandGroup(replacing: .newItem) {}
@@ -39,14 +43,34 @@ struct MacViewerApp: App {
                 Button(L("About MacViewer")) { MacViewerAbout.show() }
                 Button(L("Check for Updates…")) { updater.check(userInitiated: true) }
             }
-            RemoteSessionCommands(model: model)
+            RemoteSessionCommands(sessions: sessions)
+            // PERSONAL-HOOK: every shortcut on one page.
+            CommandGroup(after: .help) {
+                Button(L("Keyboard Shortcuts…")) { PersonalShortcutsWindow.show() }
+                    .keyboardShortcut("/", modifiers: [.command])
+            }
             CommandMenu(L("Connection")) {
-                Button(L("Connect")) { model.connect() }
+                Button(L("Connect")) { sessions.connectFromForm() }
                     .keyboardShortcut("k", modifiers: [.command])
                     .disabled(!model.canConnect)
-                Button(L("Disconnect")) { model.disconnect() }
+                // PERSONAL-HOOK: jump to the ID field from any tab.
+                Button(L("Connect to Another Computer…")) { sessions.select(nil); NotificationCenter.default.post(name: PersonalHome.focusIDNotification, object: nil) }
+                    .keyboardShortcut("l", modifiers: [.command])
+                Button(L("Disconnect")) { if let session = sessions.selected { sessions.close(session) } }
                     .keyboardShortcut("d", modifiers: [.command, .shift])
-                    .disabled(!model.isSessionActive)
+                    .disabled(sessions.selected?.isSessionActive != true)
+                Divider()
+                Button(L("Home")) { sessions.select(nil) }
+                    .keyboardShortcut("h", modifiers: [.control, .option, .command])
+                Button(L("Next Tab")) { sessions.selectNextTab(1) }
+                    .keyboardShortcut(.rightArrow, modifiers: [.control, .option, .command])
+                    .disabled(sessions.sessions.isEmpty)
+                Button(L("Previous Tab")) { sessions.selectNextTab(-1) }
+                    .keyboardShortcut(.leftArrow, modifiers: [.control, .option, .command])
+                    .disabled(sessions.sessions.isEmpty)
+                Button(L("Close Tab")) { if let session = sessions.selected { sessions.close(session) } }
+                    .keyboardShortcut("w", modifiers: [.control, .option, .command])
+                    .disabled(sessions.selected == nil)
             }
         }
 
@@ -71,18 +95,14 @@ struct MacViewerSettings: View {
     @AppStorage("MacViewer.scrollSensitivity") private var scrollSensitivity = 1.0
     @AppStorage(AppLanguage.defaultsKey) private var language = AppLanguage.system.rawValue
     @AppStorage(UpdateChecker.automaticKey) private var checkForUpdates = true
-    @AppStorage(SessionToolsModel.shareClipboardKey) private var shareClipboard = false
+    @AppStorage(SessionToolsModel.shareClipboardKey) private var shareClipboard = true
     @AppStorage(MacRegistrationProfile.displayNameKey) private var displayName = ""
     @AppStorage(ReceivedFilesFolder.key) private var receivedFolder = ""
     @AppStorage(FramedTCPTransport.skipCertificateCheckKey) private var skipCertificateCheck = false
 
     var body: some View {
-        TabView {
-            general.tabItem { Label("General", systemImage: "gearshape") }
-            AgentSettingsView(agents: agents).tabItem { Label("AI Agents", systemImage: "sparkles") }
-            about.tabItem { Label("About", systemImage: "info.circle") }
-        }
-        .frame(width: 560, height: 620)
+        // PERSONAL-HOOK: the same settings, split into tabs.
+        PersonalSettingsTabs(model: model, hosting: hosting, updater: updater, agents: agents).personalMetrics()
     }
 
     private var general: some View {
@@ -200,7 +220,7 @@ struct MacViewerSettings: View {
     }
 }
 
-private struct MasterPasswordSheet: View {
+struct MasterPasswordSheet: View { // PERSONAL-HOOK: shared with the tabbed settings.
     @ObservedObject var hosting: MacHostingModel
     @Environment(\.presentationMode) private var presentationMode
     @State private var password = ""
@@ -240,8 +260,7 @@ private struct MasterPasswordSheet: View {
 
 @MainActor
 final class MacViewerAppDelegate: NSObject, NSApplicationDelegate {
-    weak var capture: RemoteCaptureController?
-    weak var model: ConnectionModel?
+    weak var sessions: SessionsModel?
     weak var hosting: MacHostingModel?
     weak var agents: AgentBridge?
     private var isFinishing = false
@@ -254,13 +273,24 @@ final class MacViewerAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     // Closing the only window ends MacViewer, and with it every connection.
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        !PersonalStatusItem.isEnabled() // PERSONAL-HOOK: keep running in the menu bar.
+    }
+
+    // PERSONAL-HOOK: clicking the Dock icon brings back the hidden main window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { PersonalMainWindow.show() }
+        return true
+    }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard !isFinishing else { return .terminateLater }
+        // PERSONAL-HOOK: ask once before disconnecting open sessions.
+        guard PersonalQuitPolicy.confirm(activeSessions: sessions?.activeSessions.count ?? 0) else { return .terminateCancel }
         isFinishing = true
         Task {
-            if let capture, capture.isRecording || capture.isFinishingRecording || capture.isPreparingRecording {
+            for capture in sessions?.allCaptures ?? []
+            where capture.isRecording || capture.isFinishingRecording || capture.isPreparingRecording {
                 await capture.stopRecording()
             }
             // Tell the other computer the session is over before the process
@@ -279,7 +309,7 @@ final class MacViewerAppDelegate: NSObject, NSApplicationDelegate {
 
     private func closeConnections() async {
         agents?.shutdown()
-        await model?.shutdown()
+        await sessions?.shutdown()
         await hosting?.shutdown()
     }
 }
@@ -315,7 +345,8 @@ enum MacViewerAbout {
 struct RemoteSessionCommands: Commands {
     static let toolbarKey = "MacViewer.sessionToolbar"
     static let chatSidebarKey = "MacViewer.chatSidebar"
-    @ObservedObject var model: ConnectionModel
+    @ObservedObject var sessions: SessionsModel
+    private var model: ConnectionModel { sessions.current }
     @AppStorage(toolbarKey) private var showToolbar = true
     @AppStorage(chatSidebarKey) private var showChat = false
     @AppStorage(RemoteScreenNSView.forwardShortcutsKey) private var forwardShortcuts = true
@@ -329,9 +360,11 @@ struct RemoteSessionCommands: Commands {
 
     var body: some Commands {
         CommandGroup(before: .toolbar) {
-            Button(L(showToolbar ? "Hide Session Toolbar" : "Show Session Toolbar")) { showToolbar.toggle() }
-                .keyboardShortcut("t", modifiers: [.control, .option, .command])
-            Button(L(showChat ? "Hide Chat" : "Show Chat")) { model.releaseRemoteInput(); showChat.toggle() }
+            // PERSONAL-HOOK: the named remote tools stay visible in every session.
+            Button(L(showChat ? "Hide Chat" : "Show Chat")) {
+                model.releaseRemoteInput(); showChat.toggle()
+                if showChat { PersonalChatFocus.focusComposer(model.tools) } // PERSONAL-HOOK: type right away.
+            }
                 .keyboardShortcut("c", modifiers: [.control, .option, .command])
                 .disabled(!model.tools.isActive)
             Divider()
@@ -342,6 +375,10 @@ struct RemoteSessionCommands: Commands {
             Toggle(L("Send Keyboard Shortcuts to Other Computer"), isOn: Binding(
                 get: { forwardShortcuts }, set: { model.releaseRemoteInput(); forwardShortcuts = $0 }))
                 .keyboardShortcut("k", modifiers: [.control, .option, .command])
+            Toggle(L("Use ⌘ as Ctrl (Windows)"), isOn: Binding(
+                get: { model.swapCommandControl }, set: { model.setSwapCommandControl($0) }))
+                .keyboardShortcut("s", modifiers: [.control, .option, .command])
+                .disabled(model.phase != .connected)
             Divider()
             Button(L("All monitors")) { model.selectMonitor(0) }
                 .keyboardShortcut("0", modifiers: [.control, .option, .command])
@@ -358,13 +395,25 @@ struct RemoteSessionCommands: Commands {
                 set: { displayScaleRaw = ($0 ? RemoteDisplayScale.fit : RemoteDisplayScale.actualSize).rawValue }))
                 .keyboardShortcut("f", modifiers: [.control, .option, .command])
                 .disabled(model.phase != .connected)
-            Toggle(L(model.showRemoteCursor ? "Show remote cursor" : "Hide remote cursor"), isOn: Binding(
-                get: { model.showRemoteCursor }, set: { model.setShowRemoteCursor($0) }))
+            // PERSONAL-HOOK: the remote cursor is always off (PersonalPrivacy), so it has no toggle.
+            Toggle(L("Local Pointer"), isOn: Binding(
+                get: { model.localPointer }, set: { model.setLocalPointer($0) }))
                 .keyboardShortcut("p", modifiers: [.control, .option, .command])
-                .disabled(model.phase != .connected)
+            Divider()
+            // PERSONAL-HOOK: Ctrl-Alt-Delete and Lock from the keyboard; ⌃⌥⌘ keys are never forwarded.
+            Button(L("Send Ctrl-Alt-Delete")) { model.releaseRemoteInput(); model.performRemoteAction(.controlAltDelete) }
+                .keyboardShortcut(.delete, modifiers: [.control, .option, .command])
+                .disabled(!model.controlEnabled || model.phase != .connected)
+            Button(L("Lock remote screen")) { model.releaseRemoteInput(); model.performRemoteAction(.lockScreen) }
+                .keyboardShortcut("l", modifiers: [.control, .option, .command])
+                .disabled(!model.controlEnabled || model.phase != .connected)
             Divider()
             Button(L("Toggle Full Screen")) { model.releaseRemoteInput(); NSApp.keyWindow?.toggleFullScreen(nil) }
                 .keyboardShortcut("f", modifiers: [.control, .command])
+            // PERSONAL-HOOK: detach the shown session into its own window.
+            Button(L("Open in New Window")) { if let session = sessions.selected { PersonalSessionWindows.shared.detach(session, at: nil) } }
+                .keyboardShortcut("n", modifiers: [.control, .option, .command])
+                .disabled(sessions.selected == nil)
             Divider()
         }
     }
