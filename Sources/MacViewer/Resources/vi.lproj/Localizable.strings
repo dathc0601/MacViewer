@@ -551,3 +551,8 @@
 "Allow all connections without asking" = "Cho phép mọi kết nối mà không cần hỏi";
 "Skips the approval prompt. Anyone with this Mac’s ID and password can see and control it while sharing is on." = "Bỏ qua lời nhắc phê duyệt. Bất kỳ ai có ID và mật khẩu của máy Mac này đều xem và điều khiển được máy khi đang bật chia sẻ.";
 "The viewer stopped responding." = "Máy xem không còn phản hồi.";
+"UltraViewer rejected the partner password." = "UltraViewer đã từ chối mật khẩu đối tác.";
+"UltraViewer could not find a computer with this ID. Check the ID shown on the other computer." = "UltraViewer không tìm thấy máy tính có ID này. Hãy kiểm tra ID hiển thị trên máy kia.";
+"The partner computer is not online in UltraViewer." = "Máy đối tác hiện không trực tuyến trên UltraViewer.";
+"UltraViewer declined the partner lookup (code %@)." = "UltraViewer đã từ chối tìm máy đối tác (mã %@).";
+"This partner ID has too many digits. UltraViewer IDs usually have 9 digits." = "ID đối tác này có quá nhiều chữ số. ID UltraViewer thường có 9 chữ số.";

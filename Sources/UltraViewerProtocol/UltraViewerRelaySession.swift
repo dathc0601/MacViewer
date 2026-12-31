@@ -109,6 +109,10 @@ public actor UltraViewerRelaySession {
         /// The Windows computer sent an explicit end-of-session command.
         case endedByPeer
         case wrongPassword, lookupRejected(Int32), invalidLookupRoute, partnerBlocked
+        /// Lookup status 11: the ID server has no computer with that ID.
+        case partnerNotFound
+        /// Lookup status 0: the ID exists but is not online.
+        case partnerOffline
         case unsupportedVersion, malformedInitialization, consumerTooSlow, viewOnly
 
         public var errorDescription: String? {
@@ -123,12 +127,26 @@ public actor UltraViewerRelaySession {
             case .endedByPeer: "The Windows computer ended the session."
             case .wrongPassword: "UltraViewer rejected the partner password."
             case let .lookupRejected(code): "UltraViewer declined the partner lookup (code \(code))."
+            case .partnerNotFound: "UltraViewer could not find a computer with this ID. Check the ID shown on the other computer."
+            case .partnerOffline: "The partner computer is not online in UltraViewer."
             case .invalidLookupRoute: "UltraViewer returned an incomplete partner address."
             case .partnerBlocked: "The Windows computer blocked this connection."
             case .unsupportedVersion: "This Windows UltraViewer version is not supported yet."
             case .malformedInitialization: "The Windows computer returned incomplete screen information."
             case .consumerTooSlow: "The remote session could not deliver its status updates."
             case .viewOnly: "The Windows computer has enabled view-only access."
+            }
+        }
+
+        /// Maps a lookup reply status other than 1 (found) to its failure.
+        /// Status 2 and 11 were confirmed against the live ID server; 0 follows
+        /// LinuxViewer/src/command.rs. Anything else keeps its numeric code.
+        public static func lookup(status: Int32) -> Failure {
+            switch status {
+            case 0: .partnerOffline
+            case 2: .wrongPassword
+            case 11: .partnerNotFound
+            default: .lookupRejected(status)
             }
         }
     }
@@ -391,8 +409,7 @@ public actor UltraViewerRelaySession {
             let reply = try PeerLookup.Reply(plaintext: payload)
             guard reply.correlationNumber == correlation else { return }
             diagnostics.lookupStatus = reply.status
-            if reply.status == 2 { throw Failure.wrongPassword }
-            guard let info = try reply.peerInfo() else { throw Failure.lookupRejected(reply.status) }
+            guard let info = try reply.peerInfo() else { throw Failure.lookup(status: reply.status) }
             guard let address = try? RelayIPv4Address(info.publicIP),
                   let port = UInt16(exactly: info.targetTCPPort), port != 0,
                   !info.relayIP.isEmpty else { throw Failure.invalidLookupRoute }

@@ -61,3 +61,17 @@ private func lookupFixture() -> PeerLookup.Request {
         try PeerLookup.Reply(plaintext: Data("3:1:42".utf8))
     }
 }
+
+@Test func lookupStatusesMapToDistinctFailures() {
+    typealias Failure = UltraViewerRelaySession.Failure
+    // Observed against the live ID server on 2026-10-29: real IDs with a wrong
+    // password answer 2; IDs that do not exist ("1", a doubled 16-digit ID) answer 11.
+    #expect(Failure.lookup(status: 2).errorDescription == Failure.wrongPassword.errorDescription)
+    #expect(Failure.lookup(status: 11).errorDescription == Failure.partnerNotFound.errorDescription)
+    // LinuxViewer/src/command.rs reads 0 as "not online".
+    #expect(Failure.lookup(status: 0).errorDescription == Failure.partnerOffline.errorDescription)
+    #expect(Failure.lookup(status: 7).errorDescription == Failure.lookupRejected(7).errorDescription)
+    let messages = [Failure.wrongPassword, .partnerNotFound, .partnerOffline, .lookupRejected(7)]
+        .compactMap(\.errorDescription)
+    #expect(Set(messages).count == 4)
+}
